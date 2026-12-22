@@ -679,6 +679,13 @@ export default function CampaignDetailPage() {
               <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginTop: "4px" }}>
                 Created on {format(new Date(campaign.created_at), "d MMM yyyy, h:mm a")} {isLinked ? "from a WhatsApp Web number" : <>with <strong>{campaign.template_name}</strong></>}
               </p>
+              {campaign.eta_label && Number(campaign.unsent_count) > 0 && (
+                <p style={{ color: "var(--ink-2)", fontSize: "12.5px", marginTop: "4px" }}>
+                  <strong>Est. finish:</strong> {campaign.eta_label}
+                  {campaign.eta_finish_at && ` (${format(new Date(campaign.eta_finish_at), "d MMM, h:mm a")})`}
+                  {(campaign.is_running || campaign.status === "in_progress") && " • Runs on the server — safe to close your computer."}
+                </p>
+              )}
             </div>
           </div>
 

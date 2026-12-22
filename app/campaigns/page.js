@@ -477,6 +477,31 @@ export default function CampaignsPage() {
 
                 <CampaignTotals campaign={campaign} />
 
+                {campaign.eta_label && Number(campaign.remaining_count) > 0 && (
+                  <div
+                    style={{
+                      marginTop: "10px",
+                      padding: "8px 11px",
+                      borderRadius: "8px",
+                      background: "var(--sunken)",
+                      border: "1px solid var(--line)",
+                      fontSize: "12.5px",
+                      color: "var(--ink-2)",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, color: "var(--ink)" }}>
+                      Est. finish: {campaign.eta_label}
+                      {campaign.eta_finish_at && ` (${format(new Date(campaign.eta_finish_at), "d MMM, h:mm a")})`}
+                    </div>
+                    {(campaign.is_running || campaign.status === "in_progress") && (
+                      <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "2px" }}>
+                        Runs on the server — safe to close this tab or shut down your computer.
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {campaign.status !== "scheduled" && <RepliesLink campaign={campaign} />}
 
                 <div
