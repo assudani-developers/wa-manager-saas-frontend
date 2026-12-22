@@ -439,7 +439,10 @@ export default function CampaignDetailPage() {
     if (resuming) return;
     setResuming(true);
     try {
-      const payload = { include_failed: true };
+      const payload = {
+        include_failed: true,
+        ...(campaign?.status === "scheduled" ? { send_now: true } : {}),
+      };
       if (resumeBatchSize && parseInt(resumeBatchSize, 10) > 0) {
         payload.batch_size = parseInt(resumeBatchSize, 10);
       }
@@ -769,7 +772,9 @@ export default function CampaignDetailPage() {
                   }
                 >
                   <Play size={15} className={resuming ? "animate-spin" : ""} />
-                  {resuming ? "Resuming..." : `Resume (${campaign.unsent_count})`}
+                  {resuming
+                    ? "Starting..."
+                    : `${campaign?.status === "scheduled" ? "Send now" : "Resume"} (${campaign.unsent_count})`}
                 </button>
               </div>
             )}

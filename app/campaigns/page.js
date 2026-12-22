@@ -91,11 +91,11 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleResume = async (campaignId) => {
+  const handleResume = async (campaignId, { sendNow = false } = {}) => {
     try {
       setActionLoadingId(campaignId);
       const rawBatch = resumeBatchSizes[campaignId];
-      const payload = { include_failed: true };
+      const payload = { include_failed: true, ...(sendNow ? { send_now: true } : {}) };
       if (rawBatch && parseInt(rawBatch, 10) > 0) {
         payload.batch_size = parseInt(rawBatch, 10);
       }
@@ -561,10 +561,14 @@ export default function CampaignsPage() {
                           type="button"
                           onClick={(e) => {
                             e.preventDefault();
-                            handleResume(campaign.id);
+                            handleResume(campaign.id, { sendNow: campaign.status === "scheduled" });
                           }}
                           disabled={actionLoadingId === campaign.id}
-                          title="Resume sending to remaining unsent & retryable failed contacts"
+                          title={
+                            campaign.status === "scheduled"
+                              ? "Start sending right now instead of waiting until 9 AM"
+                              : "Resume sending to remaining unsent & retryable failed contacts"
+                          }
                           style={{
                             padding: "5px 12px",
                             background: "var(--royal)",
