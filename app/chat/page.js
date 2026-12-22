@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { getContacts, getMessages, markMessagesAsRead } from "../lib/api";
 import { getSocket } from "../lib/socket";
+import { isMessageForWorkspace } from "../lib/session";
 import ChatSidebar from "./components/ChatSidebar";
 import ChatWindow from "./components/ChatWindow";
 import { MessageCircle, ShieldCheck, Zap, Lock, UserPlus, Phone, X, Search } from "lucide-react";
@@ -117,16 +118,22 @@ export default function ChatPage() {
   };
 
   // Fetch messages for a contact
+  const openContactId = useRef(null);
   const fetchMessages = useCallback(async (contactId) => {
+    openContactId.current = contactId;
     setMessagesLoading(true);
+    setMessages([]);
+    setWindowInfo(null);
     try {
       const res = await getMessages(contactId);
+      // Another chat was opened while this one was loading
+      if (openContactId.current !== contactId) return;
       setMessages(res.data.messages);
       setWindowInfo(res.data.window);
     } catch (err) {
       console.error("Failed to fetch messages:", err);
     } finally {
-      setMessagesLoading(false);
+      if (openContactId.current === contactId) setMessagesLoading(false);
     }
   }, []);
 
@@ -212,12 +219,14 @@ export default function ChatPage() {
     fetchContacts();
   }, [fetchContacts]);
 
+  const openedFromLink = useRef(null);
   // Auto-select contact from URL parameter (e.g. /chat?contact=123)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const targetContactId = params.get("contact") || params.get("contactId");
-    if (targetContactId) {
+    if (targetContactId && openedFromLink.current !== targetContactId && !loading) {
+      openedFromLink.current = targetContactId;
       const found = contacts.find(
         (c) => String(c.id) === String(targetContactId) || c.phone_number === targetContactId
       );
@@ -246,16 +255,7 @@ export default function ChatPage() {
     const socket = getSocket();
 
     const handleNewMessage = (msg) => {
-      // Multi-tenant check: if client view or client login, ignore messages of other clients or unassigned
-      if (!isMasterAdmin) {
-        const effectiveId = activeClientId || currentUser?.id;
-        if (msg.contact_user_id && effectiveId && String(msg.contact_user_id) !== String(effectiveId)) {
-          return; // Ignore other client's inbound messages
-        }
-        if (!msg.contact_user_id) {
-          return; // Direct inbound stranger message, client should not see
-        }
-      }
+      if (!isMessageForWorkspace(msg)) return;
 
       // Update messages if viewing this contact's chat
       const isSelectedContact =
@@ -355,7 +355,7 @@ export default function ChatPage() {
       socket.off("message_status", handleStatusUpdate);
       socket.off("message_deleted", handleMessageDeleted);
     };
-  }, [markContactRead, selectedContact]);
+  }, [markContactRead, selectedContact, fetchContacts]);
 
   
   const handleMessageSent = useCallback((newMsg) => {
@@ -443,27 +443,10 @@ export default function ChatPage() {
               <div style={{ marginBottom: "20px" }}>
                 <BrandLogo size={68} iconOnly />
               </div>
-              <h2 style={{ fontSize: "24px", fontWeight: "800", color: "var(--text-primary)", marginBottom: "8px", letterSpacing: "-0.02em" }}>
-                Enterprise WhatsApp Workspace
-              </h2>
-              <p style={{ maxWidth: "460px", color: "var(--text-secondary)", fontSize: "14px", lineHeight: "1.6", margin: "0 auto 24px" }}>
-                Select a contact from the directory to review 2-way conversation logs and dispatch live messages. All inbound inquiries trigger real-time socket updates.
+              <h2 style={{ margin: "0 0 8px" }}>Pick a chat to read it</h2>
+              <p style={{ margin: "0 auto", fontSize: "15px" }}>
+                New replies appear in the list on their own. You can also message a number that is not saved yet.
               </p>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "8px 16px",
-                  borderRadius: "999px",
-                  background: "var(--accent-muted)",
-                  color: "var(--accent)",
-                  fontSize: "12px",
-                  fontWeight: "600",
-                }}
-              >
-                <Lock size={14} /> End-to-End Meta Cloud Webhook Synchronized
-              </div>
               <div style={{ marginTop: "24px" }}>
                 <button
                   type="button"
@@ -472,7 +455,7 @@ export default function ChatPage() {
                   style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "10px 20px" }}
                 >
                   <UserPlus size={18} />
-                  <span>Start 1-to-1 Conversation</span>
+                  <span>Message a new number</span>
                 </button>
               </div>
             </div>
@@ -486,10 +469,10 @@ export default function ChatPage() {
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(37, 99, 235, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
                   <UserPlus size={20} />
                 </div>
-                <h2 className="modal-title" style={{ margin: 0, fontSize: "18px" }}>Start 1-to-1 Conversation</h2>
+                <h2 className="modal-title" style={{ margin: 0, fontSize: "18px" }}>Message a new number</h2>
               </div>
               <button
                 type="button"
@@ -503,7 +486,7 @@ export default function ChatPage() {
 
             <form onSubmit={handleStartNewChat}>
               <div className="form-group" style={{ marginBottom: "16px" }}>
-                <label className="form-label">WhatsApp Mobile Number *</label>
+                <label className="form-label">WhatsApp number</label>
                 <input
                   type="tel"
                   className="form-input"
@@ -514,13 +497,13 @@ export default function ChatPage() {
                   required
                   autoFocus
                 />
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>
                   Enter 10-digit number or with country code 91.
                 </span>
               </div>
 
               <div className="form-group" style={{ marginBottom: "20px" }}>
-                <label className="form-label">Contact Name (Optional)</label>
+                <label className="form-label">Name (optional)</label>
                 <input
                   type="text"
                   className="form-input"
@@ -534,8 +517,8 @@ export default function ChatPage() {
               {/* Quick Matching from Saved Contacts */}
               {newChatPhone.trim().length >= 2 && (
                 <div style={{ marginBottom: "20px", maxHeight: "160px", overflowY: "auto", border: "1px solid var(--border-color)", borderRadius: "8px", padding: "6px" }}>
-                  <div style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-muted)", padding: "4px 8px" }}>
-                    Matching Contacts from Directory:
+                  <div style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-muted)", padding: "4px 8px" }}>
+                    Already saved
                   </div>
                   {contacts
                     .filter((c) =>
@@ -561,14 +544,14 @@ export default function ChatPage() {
                           cursor: "pointer",
                           background: "var(--bg-secondary)",
                           marginBottom: "4px",
-                          fontSize: "13px",
+                          fontSize: "13.5px",
                         }}
                       >
                         <div>
                           <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{c.name || "Customer"}</div>
-                          <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>+{c.phone_number}</div>
+                          <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>+{c.phone_number}</div>
                         </div>
-                        <span style={{ fontSize: "11px", color: "var(--accent)", fontWeight: 600 }}>Open Chat →</span>
+                        <span style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 600 }}>Open chat</span>
                       </div>
                     ))}
                 </div>
@@ -588,7 +571,7 @@ export default function ChatPage() {
                   className="btn-primary"
                   disabled={newChatLoading || !newChatPhone.trim()}
                 >
-                  {newChatLoading ? "Opening..." : "Open Conversation"}
+                  {newChatLoading ? "Opening..." : "Open chat"}
                 </button>
               </div>
             </form>

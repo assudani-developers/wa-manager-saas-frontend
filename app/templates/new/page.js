@@ -138,11 +138,11 @@ export default function NewTemplatePage() {
           <Link href="/templates" className="btn-secondary" style={{ padding: "10px" }}>
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="page-title">Create Custom Template</h1>
+          <h1 className="page-title">New template</h1>
         </div>
       </div>
 
-      <div className="page-content" style={{ display: "flex", gap: "24px", height: "calc(100vh - 80px)", overflow: "hidden" }}>
+      <div className="page-content form-with-preview" style={{ display: "flex", gap: "24px", height: "calc(100vh - 80px)", overflow: "hidden" }}>
         {/* Left side: Form */}
         <div className="ui-card" style={{ flex: 1, overflowY: "auto", padding: "24px" }}>
           <form onSubmit={handleSubmit}>
@@ -161,7 +161,7 @@ export default function NewTemplatePage() {
 
             {success && (
               <div style={{ padding: "16px", background: "var(--bubble-outbound)", border: "1px solid var(--secondary-accent-muted)", borderRadius: "12px", marginBottom: "24px", color: "var(--secondary-accent)", fontSize: "15px", fontWeight: "600" }}>
-                ✅ {success}
+                {success}
               </div>
             )}
 
@@ -171,7 +171,7 @@ export default function NewTemplatePage() {
                   <Smartphone size={16} style={{ color: "var(--accent)" }} />
                   WhatsApp Sender Number (Kiske Liye Template Bana Rahe Hain)
                 </label>
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>
+                <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "8px" }}>
                   Yeh template is number ke WhatsApp Business Account (WABA) par register hoga aur is number tatha iske associated channels par broadcast campaigns me use hoga.
                 </p>
                 <select
@@ -181,7 +181,7 @@ export default function NewTemplatePage() {
                 >
                   {channels.map((chan) => (
                     <option key={chan.id} value={chan.id}>
-                      {chan.display_phone_number} - {chan.verified_name || chan.channel_name} {chan.is_default ? "★ (Default Active)" : ""}
+                      {chan.display_phone_number} - {chan.verified_name || chan.channel_name} {chan.is_default ? "(default)" : ""}
                     </option>
                   ))}
                 </select>
@@ -190,7 +190,7 @@ export default function NewTemplatePage() {
 
             <div className="form-group">
               <label className="form-label">Template Name</label>
-              <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>
+              <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "8px" }}>
                 Use only lowercase letters, numbers, and underscores (e.g., `diwali_offer_2026`). No spaces allowed.
               </p>
               <input
@@ -262,9 +262,9 @@ export default function NewTemplatePage() {
               <div className="form-group" style={{ background: "var(--bg-tertiary)", padding: "16px", borderRadius: "12px", border: "1px solid var(--border-color)", marginBottom: "20px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                   <label className="form-label" style={{ margin: 0 }}>Header Text Headline</label>
-                  <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>{headerText.length}/60 chars</span>
+                  <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{headerText.length}/60 chars</span>
                 </div>
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>
+                <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "8px" }}>
                   Bold headline shown at the top of the message (Max 60 characters). Meta does not allow emojis or formatting in headers.
                 </p>
                 <input
@@ -286,12 +286,12 @@ export default function NewTemplatePage() {
                     <ImageIcon size={16} color="var(--accent)" />
                     Sample {headerType === "IMAGE" ? "Image" : headerType === "VIDEO" ? "Video" : "Document"} (Optional)
                   </label>
-                  <span style={{ fontSize: "11px", fontWeight: "600", padding: "2px 8px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: "600", padding: "2px 8px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px" }}>
                     Optional
                   </span>
                 </div>
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "14px", lineHeight: "1.5" }}>
-                  💡 <strong>Image dalna mandatory nahi hai:</strong> Agar aap koi sample select nahi karenge, toh Meta approval ke liye automatically transparent sample generate ho jayega. Actual campaign run karte waqt aap apni manpasand image choose kar sakte hain.
+                <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "14px", lineHeight: "1.5" }}>
+                  <strong>Image dalna mandatory nahi hai:</strong> Agar aap koi sample select nahi karenge, toh Meta approval ke liye automatically transparent sample generate ho jayega. Actual campaign run karte waqt aap apni manpasand image choose kar sakte hain.
                 </p>
 
                 {selectedGalleryMedia ? (
@@ -309,10 +309,10 @@ export default function NewTemplatePage() {
                       />
                     )}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {selectedGalleryMedia.original_name || "Gallery Media"}
                       </div>
-                      <span style={{ fontSize: "11px", color: "var(--secondary-accent)", fontWeight: "500" }}>
+                      <span style={{ fontSize: "12px", color: "var(--secondary-accent)", fontWeight: "500" }}>
                         ✓ Selected from Media Gallery ({selectedGalleryMedia.resource_type || "media"})
                       </span>
                     </div>
@@ -320,7 +320,7 @@ export default function NewTemplatePage() {
                       <button
                         type="button"
                         className="btn-secondary"
-                        style={{ fontSize: "12px", padding: "4px 10px" }}
+                        style={{ fontSize: "12.5px", padding: "4px 10px" }}
                         onClick={() => setIsMediaPickerOpen(true)}
                       >
                         Change
@@ -344,10 +344,10 @@ export default function NewTemplatePage() {
                       {sampleFile.type?.startsWith("video/") ? <Video size={24} /> : <ImageIcon size={24} />}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {sampleFile.name}
                       </div>
-                      <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                      <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
                         {(sampleFile.size / (1024 * 1024)).toFixed(2)} MB • {sampleFile.type?.startsWith("video/") ? "Video File" : "Device File"}
                       </span>
                     </div>
@@ -368,7 +368,7 @@ export default function NewTemplatePage() {
                     <button
                       type="button"
                       className="btn-primary"
-                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", padding: "8px 14px" }}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", padding: "8px 14px" }}
                       onClick={() => setIsMediaPickerOpen(true)}
                     >
                       <FolderOpen size={15} />
@@ -377,7 +377,7 @@ export default function NewTemplatePage() {
 
                     <label
                       className="btn-secondary"
-                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", padding: "8px 14px", cursor: "pointer" }}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", padding: "8px 14px", cursor: "pointer" }}
                     >
                       <Upload size={15} />
                       <span>Upload from Device</span>
@@ -409,34 +409,34 @@ export default function NewTemplatePage() {
                   <button
                     type="button"
                     onClick={() => setBodyText((prev) => prev + " {{1}} ")}
-                    style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--accent)", fontWeight: 600, cursor: "pointer" }}
+                    style={{ fontSize: "12px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--accent)", fontWeight: 600, cursor: "pointer" }}
                   >
                     + {"{{1}}"} Name
                   </button>
                   <button
                     type="button"
                     onClick={() => setBodyText((prev) => prev + " {{2}} ")}
-                    style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--accent)", fontWeight: 600, cursor: "pointer" }}
+                    style={{ fontSize: "12px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--accent)", fontWeight: 600, cursor: "pointer" }}
                   >
                     + {"{{2}}"} Custom
                   </button>
                   <button
                     type="button"
                     onClick={() => setBodyText((prev) => prev + " *bold* ")}
-                    style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--text-primary)", fontWeight: 700, cursor: "pointer" }}
+                    style={{ fontSize: "12px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--text-primary)", fontWeight: 700, cursor: "pointer" }}
                   >
                     *B*
                   </button>
                   <button
                     type="button"
                     onClick={() => setBodyText((prev) => prev + " _italic_ ")}
-                    style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--text-primary)", fontStyle: "italic", fontWeight: 600, cursor: "pointer" }}
+                    style={{ fontSize: "12px", padding: "3px 8px", borderRadius: "6px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", color: "var(--text-primary)", fontStyle: "italic", fontWeight: 600, cursor: "pointer" }}
                   >
                     _I_
                   </button>
                 </div>
               </div>
-              <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>
+              <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "8px" }}>
                 Enter the text you want to send. Use {"{{1}}"}, {"{{2}}"} for personalized fields like name or custom details.
               </p>
               <textarea
@@ -454,15 +454,15 @@ export default function NewTemplatePage() {
             <div className="form-group" style={{ marginTop: "18px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                 <label className="form-label" style={{ margin: 0 }}>Footer Text (Optional)</label>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>{footerText.length}/60 chars</span>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{footerText.length}/60 chars</span>
               </div>
-              <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>
+              <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "8px" }}>
                 Small muted text shown at the bottom of the message (Max 60 characters).
               </p>
               <input
                 type="text"
                 className="form-input"
-                placeholder="e.g., Assudani Developers • Reply STOP to unsubscribe"
+                placeholder="e.g., Assudani Connect. Reply STOP to unsubscribe"
                 maxLength={60}
                 value={footerText}
                 onChange={(e) => setFooterText(e.target.value)}
@@ -471,7 +471,7 @@ export default function NewTemplatePage() {
 
             <div className="form-group" style={{ marginTop: "24px" }}>
               <label className="form-label">Buttons (Optional)</label>
-              <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "16px" }}>
+              <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "16px" }}>
                 Add up to 3 interactive buttons (Quick Replies or Calls to Action).
               </p>
               
@@ -480,7 +480,7 @@ export default function NewTemplatePage() {
                   <button type="button" onClick={() => handleRemoveButton(idx)} style={{ position: "absolute", top: "12px", right: "12px", background: "none", border: "none", color: "red", cursor: "pointer" }}>
                     <X size={16} />
                   </button>
-                  <div style={{ fontWeight: "600", fontSize: "12px", color: "var(--text-secondary)", marginBottom: "12px" }}>
+                  <div style={{ fontWeight: "600", fontSize: "12.5px", color: "var(--text-secondary)", marginBottom: "12px" }}>
                     {btn.type.replace("_", " ")} BUTTON
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: btn.type === "QUICK_REPLY" ? "1fr" : "1fr 1fr", gap: "12px" }}>
@@ -503,9 +503,9 @@ export default function NewTemplatePage() {
 
               {buttons.length < 3 && (
                 <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
-                  <button type="button" className="btn-secondary" onClick={() => handleAddButton("QUICK_REPLY")} style={{ fontSize: "13px", padding: "6px 12px" }}>+ Quick Reply</button>
-                  <button type="button" className="btn-secondary" onClick={() => handleAddButton("URL")} style={{ fontSize: "13px", padding: "6px 12px" }}>+ URL Link</button>
-                  <button type="button" className="btn-secondary" onClick={() => handleAddButton("PHONE_NUMBER")} style={{ fontSize: "13px", padding: "6px 12px" }}>+ Phone</button>
+                  <button type="button" className="btn-secondary" onClick={() => handleAddButton("QUICK_REPLY")} style={{ fontSize: "13.5px", padding: "6px 12px" }}>+ Quick Reply</button>
+                  <button type="button" className="btn-secondary" onClick={() => handleAddButton("URL")} style={{ fontSize: "13.5px", padding: "6px 12px" }}>+ URL Link</button>
+                  <button type="button" className="btn-secondary" onClick={() => handleAddButton("PHONE_NUMBER")} style={{ fontSize: "13.5px", padding: "6px 12px" }}>+ Phone</button>
                 </div>
               )}
             </div>
@@ -537,7 +537,7 @@ export default function NewTemplatePage() {
 
         {/* Right side: WhatsApp Preview */}
         <div style={{ width: '400px', flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ background: '#e5ddd5', borderRadius: '16px', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', border: '1px solid #d1d5db' }}>
+          <div style={{ background: '#e5ddd5', borderRadius: '16px', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', border: '1px solid var(--line-strong)' }}>
             {/* Header */}
             <div style={{ background: '#075e54', padding: '16px', color: 'white', display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -545,7 +545,7 @@ export default function NewTemplatePage() {
               </div>
               <div>
                 <div style={{ fontWeight: '600', fontSize: '15px' }}>WhatsApp Preview</div>
-                <div style={{ fontSize: '12px', opacity: 0.8 }}>Business Account</div>
+                <div style={{ fontSize: '12.5px', opacity: 0.8 }}>Business Account</div>
               </div>
             </div>
             
@@ -555,12 +555,12 @@ export default function NewTemplatePage() {
               <div style={{ background: 'white', borderRadius: '8px', padding: '12px', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', maxWidth: '90%', borderTopLeftRadius: '0' }}>
                 
                 {headerType === 'TEXT' && headerText && (
-                  <div style={{ fontWeight: '700', fontSize: '15px', color: '#111827', marginBottom: '8px', borderBottom: '1px solid #f1f5f9', paddingBottom: '4px' }}>
+                  <div style={{ fontWeight: '700', fontSize: '15px', color: 'var(--ink)', marginBottom: '8px', borderBottom: '1px solid var(--sunken)', paddingBottom: '4px' }}>
                     {headerText}
                   </div>
                 )}
                 {headerType === 'IMAGE' && (
-                  <div style={{ width: '100%', background: '#f1f5f9', borderRadius: '6px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', overflow: 'hidden', minHeight: samplePreview ? 'auto' : '140px' }}>
+                  <div style={{ width: '100%', background: 'var(--sunken)', borderRadius: '6px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-3)', overflow: 'hidden', minHeight: samplePreview ? 'auto' : '140px' }}>
                     {samplePreview ? (
                       <img
                         src={samplePreview}
@@ -570,13 +570,13 @@ export default function NewTemplatePage() {
                     ) : (
                       <div style={{ padding: '36px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
                         <ImageIcon size={32} />
-                        <span style={{ fontSize: '11px', color: '#94a3b8' }}>Image Header</span>
+                        <span style={{ fontSize: '12px', color: 'var(--ink-3)' }}>Image Header</span>
                       </div>
                     )}
                   </div>
                 )}
                 {headerType === 'VIDEO' && (
-                  <div style={{ width: '100%', background: '#0f172a', borderRadius: '6px', marginBottom: '8px', overflow: 'hidden', minHeight: samplePreview ? 'auto' : '140px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: '100%', background: 'var(--ink)', borderRadius: '6px', marginBottom: '8px', overflow: 'hidden', minHeight: samplePreview ? 'auto' : '140px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {samplePreview ? (
                       <video
                         src={samplePreview}
@@ -585,34 +585,34 @@ export default function NewTemplatePage() {
                         style={{ width: '100%', maxHeight: '280px', display: 'block', borderRadius: '6px' }}
                       />
                     ) : (
-                      <div style={{ padding: '36px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', color: '#94a3b8' }}>
+                      <div style={{ padding: '36px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', color: 'var(--ink-3)' }}>
                         <Video size={32} />
-                        <span style={{ fontSize: '11px' }}>Video Header (Sample MP4)</span>
+                        <span style={{ fontSize: '12px' }}>Video Header (Sample MP4)</span>
                       </div>
                     )}
                   </div>
                 )}
-                {headerType === 'DOCUMENT' && <div style={{ width: '100%', padding: '16px', background: '#e2e8f0', borderRadius: '6px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}><FileText color="#64748b" size={24} /><span style={{ fontSize: '14px', color: '#475569', fontWeight: '500' }}>Document.pdf</span></div>}
+                {headerType === 'DOCUMENT' && <div style={{ width: '100%', padding: '16px', background: 'var(--line)', borderRadius: '6px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}><FileText color="var(--ink-3)" size={24} /><span style={{ fontSize: '14.5px', color: 'var(--ink-2)', fontWeight: '500' }}>Document.pdf</span></div>}
                 
-                <div style={{ fontSize: '14px', color: '#111', whiteSpace: 'pre-wrap', lineHeight: '1.4' }}>
+                <div style={{ fontSize: '14.5px', color: 'var(--ink)', whiteSpace: 'pre-wrap', lineHeight: '1.4' }}>
                   {bodyText || 'Your message text will appear here...'}
                 </div>
                 
                 {footerText && (
-                  <div style={{ fontSize: '12px', color: '#667781', marginTop: '6px' }}>
+                  <div style={{ fontSize: '12.5px', color: 'var(--ink-3)', marginTop: '6px' }}>
                     {footerText}
                   </div>
                 )}
                 
-                <div style={{ fontSize: '11px', color: '#667781', textAlign: 'right', marginTop: '4px' }}>12:00 PM</div>
+                <div style={{ fontSize: '12px', color: 'var(--ink-3)', textAlign: 'right', marginTop: '4px' }}>12:00 PM</div>
               </div>
 
               {buttons.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px', maxWidth: '90%' }}>
                   {buttons.map((btn, i) => (
-                    <div key={i} style={{ background: 'white', padding: '10px', borderRadius: '8px', textAlign: 'center', fontSize: '14px', color: '#00a884', fontWeight: '500', boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }}>
-                      {btn.type === "URL" && "🔗 "}
-                      {btn.type === "PHONE_NUMBER" && "📞 "}
+                    <div key={i} style={{ background: 'white', padding: '10px', borderRadius: '8px', textAlign: 'center', fontSize: '14.5px', color: '#00a884', fontWeight: '500', boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }}>
+                      {btn.type === "URL" && ""}
+                      {btn.type === "PHONE_NUMBER" && ""}
                       {btn.text || 'Button'}
                     </div>
                   ))}

@@ -73,7 +73,26 @@ export default function ContactsPage() {
   // Real-time socket updates for contact lists
   useEffect(() => {
     const socket = getSocket();
-    const handleUpdate = () => fetchLists();
+    let throttleTimer = null;
+    let lastRun = 0;
+
+    const handleUpdate = () => {
+      const now = Date.now();
+      if (now - lastRun >= 5000) {
+        if (throttleTimer) {
+          clearTimeout(throttleTimer);
+          throttleTimer = null;
+        }
+        lastRun = now;
+        fetchLists();
+      } else if (!throttleTimer) {
+        throttleTimer = setTimeout(() => {
+          throttleTimer = null;
+          lastRun = Date.now();
+          fetchLists();
+        }, 5000 - (now - lastRun));
+      }
+    };
 
     const handleCreated = (data) => {
       if (data?.list) {
@@ -101,6 +120,7 @@ export default function ContactsPage() {
     socket.on("campaign_progress", handleUpdate);
 
     return () => {
+      if (throttleTimer) clearTimeout(throttleTimer);
       socket.off("contact_list_created", handleCreated);
       socket.off("contact_list_deleted", handleDeleted);
       socket.off("contact_list_updated", handleUpdate);
@@ -251,9 +271,9 @@ export default function ContactsPage() {
     <div className="page-container">
       <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h1 className="page-title" style={{ margin: 0 }}>Contact Lists</h1>
-          <p style={{ color: "var(--text-secondary)", fontSize: "14px", marginTop: "4px" }}>
-            Manage saved contact sheets and Excel lists.
+          <h1 className="page-title" style={{ margin: 0 }}>Contacts</h1>
+          <p style={{ color: "var(--text-secondary)", fontSize: "14.5px", marginTop: "4px" }}>
+            Your lists. Upload an Excel or CSV sheet to add people.
           </p>
         </div>
 
@@ -265,31 +285,31 @@ export default function ContactsPage() {
                 alignItems: "center",
                 gap: "8px",
                 background: "#fff",
-                border: "1px solid #cbd5e1",
+                border: "1px solid var(--line-strong)",
                 borderRadius: "8px",
                 padding: "6px 12px",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                boxShadow: "var(--shadow-sm)",
               }}
             >
-              <Filter size={15} color="#64748b" />
-              <span style={{ fontSize: "12px", fontWeight: 600, color: "#64748b" }}>Client:</span>
+              <Filter size={15} color="var(--ink-3)" />
+              <span style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--ink-3)" }}>Client:</span>
               <select
                 value={selectedClientId}
                 onChange={(e) => setSelectedClientId(e.target.value)}
                 style={{
                   border: "none",
                   outline: "none",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                   fontWeight: 600,
-                  color: "#0f172a",
+                  color: "var(--ink)",
                   background: "transparent",
                   cursor: "pointer",
                 }}
               >
-                <option value="all">🏢 All Clients (Global Overview)</option>
+                <option value="all">All clients</option>
                 {adminClients.map((client) => (
                   <option key={client.id} value={client.id}>
-                    👤 {client.username}
+                    {client.username}
                   </option>
                 ))}
               </select>
@@ -350,16 +370,16 @@ export default function ContactsPage() {
                     {isMasterAdmin && (
                       <span
                         style={{
-                          fontSize: "11px",
+                          fontSize: "12px",
                           padding: "2px 8px",
                           borderRadius: "10px",
-                          background: "rgba(59, 130, 246, 0.12)",
-                          color: "#2563eb",
+                          background: "var(--royal-soft)",
+                          color: "var(--royal)",
                           fontWeight: 700,
                           width: "fit-content",
                         }}
                       >
-                        👤 Client: {list.client_username || "Direct Admin"}
+                        {list.client_username || "Master admin"}
                       </span>
                     )}
                   </div>
@@ -382,11 +402,11 @@ export default function ContactsPage() {
                     Created: {format(new Date(list.created_at), "MMM d, yyyy")}
                   </div>
                   <div style={{ display: "flex", gap: "8px" }}>
-                    <Link href={`/contacts/${list.id}`} className="btn-secondary" style={{ padding: "6px 12px", fontSize: "12px" }}>
+                    <Link href={`/contacts/${list.id}`} className="btn-secondary" style={{ padding: "6px 12px", fontSize: "12.5px" }}>
                       View Contacts
                     </Link>
                     {list.file_url && (
-                      <a href={list.file_url} target="_blank" rel="noopener noreferrer" className="btn-secondary" style={{ padding: "6px 12px", fontSize: "12px" }}>
+                      <a href={list.file_url} target="_blank" rel="noopener noreferrer" className="btn-secondary" style={{ padding: "6px 12px", fontSize: "12.5px" }}>
                         Download CSV
                       </a>
                     )}
@@ -433,8 +453,8 @@ export default function ContactsPage() {
                     width: "56px",
                     height: "56px",
                     borderRadius: "50%",
-                    border: "3px solid #e2e8f0",
-                    borderTopColor: "var(--accent, #2563eb)",
+                    border: "3px solid var(--line)",
+                    borderTopColor: "var(--accent, var(--royal))",
                     animation: "spin 1s linear infinite",
                     margin: "0 auto 20px auto",
                   }}
@@ -447,25 +467,25 @@ export default function ContactsPage() {
                 <h3 style={{ fontSize: "17px", fontWeight: "600", color: "var(--text-primary)", marginBottom: "8px" }}>
                   Saving Contact List
                 </h3>
-                <p style={{ fontSize: "14px", color: "var(--text-secondary)", marginBottom: "20px" }}>
+                <p style={{ fontSize: "14.5px", color: "var(--text-secondary)", marginBottom: "20px" }}>
                   {uploadStep || "Analyzing spreadsheet and preparing contacts..."}
                 </p>
 
                 {/* Animated Progress Bar */}
-                <div style={{ width: "100%", height: "8px", background: "#f1f5f9", borderRadius: "999px", overflow: "hidden", marginBottom: "16px" }}>
+                <div style={{ width: "100%", height: "8px", background: "var(--sunken)", borderRadius: "999px", overflow: "hidden", marginBottom: "16px" }}>
                   <div
                     style={{
                       height: "100%",
                       width: `${uploadProgress}%`,
-                      background: "linear-gradient(90deg, #2563eb, #38bdf8)",
+                      background: "var(--royal)",
                       borderRadius: "999px",
                       transition: "width 0.4s ease-in-out",
                     }}
                   />
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "8px", fontSize: "12px", color: "#64748b" }}>
-                  <span>⚡ High-Speed Batch Sync Active</span>
+                <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--ink-3)" }}>
+                  <span>High-Speed Batch Sync Active</span>
                   <span>•</span>
                   <span>Auto-detecting Columns</span>
                 </div>
@@ -490,8 +510,8 @@ export default function ContactsPage() {
                     <span>Excel / CSV File</span>
                   </label>
                   
-                  <div style={{ padding: "10px 12px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", borderRadius: "8px", fontSize: "12px", marginBottom: "16px", display: "flex", gap: "8px", alignItems: "flex-start" }}>
-                    <div style={{ marginTop: "1px", fontSize: "14px" }}>✨</div>
+                  <div style={{ padding: "10px 12px", background: "var(--green-soft)", border: "1px solid var(--green-line)", color: "var(--green)", borderRadius: "8px", fontSize: "12.5px", marginBottom: "16px", display: "flex", gap: "8px", alignItems: "flex-start" }}>
+                    <div style={{ marginTop: "1px", fontSize: "14.5px" }}></div>
                     <div>
                       <strong>Smart Auto-Detection:</strong> Upload any Excel or CSV sheet. Column headers, names, phone numbers, and cities are auto-detected automatically. Country prefix `+91` is auto-formatted.
                     </div>
@@ -501,10 +521,10 @@ export default function ContactsPage() {
                     <div style={{ padding: "16px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", borderRadius: "12px", display: "flex", alignItems: "center", gap: "12px" }}>
                       <FileSpreadsheet size={24} style={{ color: "var(--accent)" }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14.5px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {file.name}
                         </div>
-                        <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                        <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>
                           {(file.size / 1024).toFixed(1)} KB
                         </div>
                       </div>
@@ -530,7 +550,7 @@ export default function ContactsPage() {
                         <Upload size={24} />
                       </div>
                       <h3 style={{ fontSize: "16px" }}>Drop file or click to browse</h3>
-                      <p style={{ fontSize: "13px" }}>Supports .xlsx, .xls, .csv</p>
+                      <p style={{ fontSize: "13.5px" }}>Supports .xlsx, .xls, .csv</p>
                     </div>
                   )}
                   <input

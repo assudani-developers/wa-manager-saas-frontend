@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { getTemplates, deleteTemplate } from "../lib/api";
-import { LayoutTemplate, CheckCircle2, XCircle, Clock, Trash2, Smartphone, CheckCheck, AlertTriangle, X } from "lucide-react";
+import { LayoutTemplate, CheckCircle2, XCircle, Clock, Trash2, AlertTriangle, X } from "lucide-react";
 import { useToast } from "../components/ToastProvider";
 
 export default function TemplateLibraryPage() {
@@ -66,9 +66,9 @@ export default function TemplateLibraryPage() {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Template Library</h1>
-          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "4px" }}>
-            WhatsApp Meta Cloud pre-approved message templates. View which mobile number created each template and where it can be used.
+          <h1 className="page-title">Templates</h1>
+          <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginTop: "4px" }}>
+            Messages approved by WhatsApp, and the numbers that can send them.
           </p>
         </div>
         <div style={{ display: "flex", gap: "12px" }}>
@@ -129,7 +129,7 @@ export default function TemplateLibraryPage() {
             >
               No templates found
             </h2>
-            <p style={{ fontSize: "14px", maxWidth: "400px", lineHeight: 1.6, marginBottom: "20px" }}>
+            <p style={{ fontSize: "14.5px", maxWidth: "400px", lineHeight: 1.6, marginBottom: "20px" }}>
               Create your first custom template to start sending messages.
             </p>
             <Link href="/templates/new" className="btn-primary">
@@ -137,7 +137,7 @@ export default function TemplateLibraryPage() {
             </Link>
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))", gap: "24px" }}>
             {templates.map((template) => {
               const createdForPhone = template.created_for?.phone_number || "Active Sender";
               const createdForName = template.created_for?.name || "WhatsApp Business";
@@ -156,7 +156,7 @@ export default function TemplateLibraryPage() {
                     border: "1px solid var(--border-color)",
                     borderRadius: "14px",
                     overflow: "hidden",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+                    boxShadow: "var(--shadow-sm)",
                   }}
                 >
                   {/* Card Header */}
@@ -176,8 +176,8 @@ export default function TemplateLibraryPage() {
                       <h3 className="ui-card-title" style={{ wordBreak: "break-word", fontSize: "16px", fontWeight: "700" }}>
                         {template.name}
                       </h3>
-                      <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                        {template.language} • {template.category}
+                      <div style={{ fontSize: "12.5px", color: "var(--text-muted)", marginTop: "4px" }}>
+                        {template.category ? template.category.charAt(0) + template.category.slice(1).toLowerCase() : ""}, {template.language}
                       </div>
                     </div>
                     <div style={{ flexShrink: 0 }}>
@@ -185,79 +185,11 @@ export default function TemplateLibraryPage() {
                     </div>
                   </div>
 
-                  {/* Channel & Mobile Mapping Info */}
-                  <div style={{ padding: "12px 18px", background: "rgba(0, 0, 0, 0.02)", borderBottom: "1px solid var(--border-color)", display: "flex", flexDirection: "column", gap: "8px" }}>
-                    {/* Created For Mobile Number */}
-                    <div
-                      style={{
-                        padding: "8px 12px",
-                        background: "rgba(16, 185, 129, 0.08)",
-                        border: "1px solid rgba(16, 185, 129, 0.25)",
-                        borderRadius: "8px",
-                        fontSize: "12px",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                      }}
-                    >
-                      <Smartphone size={15} style={{ color: "var(--accent)", flexShrink: 0 }} />
-                      <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        <span style={{ fontWeight: "600", color: "var(--text-primary)" }}>Banaya Gaya: </span>
-                        <span style={{ color: "var(--accent)", fontWeight: "600" }}>
-                          {createdForName} ({createdForPhone})
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Usable On Mobile Numbers */}
-                    <div
-                      style={{
-                        padding: "8px 12px",
-                        background: "rgba(59, 130, 246, 0.07)",
-                        border: "1px solid rgba(59, 130, 246, 0.22)",
-                        borderRadius: "8px",
-                        fontSize: "12px",
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: "8px",
-                      }}
-                    >
-                      <CheckCheck size={15} style={{ color: "#2563eb", marginTop: "2px", flexShrink: 0 }} />
-                      <div style={{ flex: 1 }}>
-                        <span style={{ fontWeight: "600", color: "var(--text-primary)" }}>Use Ho Sakta Hai: </span>
-                        <div style={{ marginTop: "4px", display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                          {usableList.map((u, uIdx) => (
-                            <span
-                              key={uIdx}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "4px",
-                                background: "white",
-                                border: "1px solid rgba(59, 130, 246, 0.25)",
-                                padding: "2px 8px",
-                                borderRadius: "12px",
-                                fontSize: "11px",
-                                fontWeight: "600",
-                                color: "#1d4ed8",
-                              }}
-                            >
-                              📱 {u.phone_number} {u.name ? `(${u.name})` : ""}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Template Body / Components Preview */}
-                  <div style={{ padding: "18px 20px", flex: "1", background: "var(--bg-tertiary)", borderBottom: "1px solid var(--border-color)" }}>
+                  <div style={{ padding: "16px 20px", flex: "1", borderBottom: "1px solid var(--border-color)" }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                       {template.components.map((comp, idx) => (
-                        <div key={idx} style={{ fontSize: "13px", lineHeight: "1.5" }}>
-                          <span style={{ fontWeight: "700", color: "var(--text-secondary)", textTransform: "capitalize", marginRight: "6px" }}>
-                            {comp.type}:
-                          </span>
+                        <div key={idx} style={{ fontSize: "13.5px", lineHeight: "1.5" }}>
                           {comp.type === "BUTTONS" ? (
                             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
                               {comp.buttons?.map((btn, bIdx) => (
@@ -268,7 +200,7 @@ export default function TemplateLibraryPage() {
                                     background: "white",
                                     border: "1px solid var(--border-color)",
                                     borderRadius: "14px",
-                                    fontSize: "11px",
+                                    fontSize: "12px",
                                     color: "var(--accent)",
                                     fontWeight: "600",
                                     display: "flex",
@@ -276,29 +208,39 @@ export default function TemplateLibraryPage() {
                                     gap: "4px",
                                   }}
                                 >
-                                  {btn.type === "URL" && "🔗 "}
-                                  {btn.type === "PHONE_NUMBER" && "📞 "}
                                   {btn.text}
                                 </div>
                               ))}
                             </div>
                           ) : comp.format === "IMAGE" || comp.format === "VIDEO" || comp.format === "DOCUMENT" ? (
-                            <span style={{ color: "var(--accent)", fontWeight: "600", background: "rgba(16, 185, 129, 0.12)", padding: "2px 8px", borderRadius: "6px" }}>
-                              [{comp.format} MEDIA]
+                            <span style={{ color: "var(--accent)", fontWeight: "600", background: "var(--green-soft)", padding: "2px 8px", borderRadius: "6px" }}>
+                              {{ IMAGE: "Image", VIDEO: "Video", DOCUMENT: "Document" }[comp.format]} at the top
                             </span>
                           ) : (
-                            <span style={{ color: "var(--text-primary)", whiteSpace: "pre-wrap" }}>{comp.text}</span>
+                            <span
+                              style={{
+                                whiteSpace: "pre-wrap",
+                                color: comp.type === "FOOTER" ? "var(--text-muted)" : "var(--text-primary)",
+                                fontWeight: comp.type === "HEADER" ? 600 : 400,
+                              }}
+                            >
+                              {comp.text}
+                            </span>
                           )}
                         </div>
                       ))}
                     </div>
                   </div>
 
+                  <div style={{ padding: "12px 20px 0", fontSize: "13px", color: "var(--text-secondary)" }}>
+                    Can be sent from {usableList.map((u) => u.name || u.phone_number).join(", ")}
+                  </div>
+
                   {/* Card Actions & Footer */}
                   <div
                     style={{
                       padding: "12px 20px",
-                      fontSize: "12px",
+                      fontSize: "12.5px",
                       color: "var(--text-muted)",
                       display: "flex",
                       justifyContent: "space-between",
@@ -322,22 +264,22 @@ export default function TemplateLibraryPage() {
                         alignItems: "center",
                         gap: "6px",
                         padding: "6px 12px",
-                        fontSize: "12px",
+                        fontSize: "12.5px",
                         fontWeight: "600",
-                        color: "#dc2626",
-                        background: "rgba(220, 38, 38, 0.08)",
-                        border: "1px solid rgba(220, 38, 38, 0.25)",
+                        color: "var(--red)",
+                        background: "var(--red-soft)",
+                        border: "1px solid var(--red-line)",
                         borderRadius: "6px",
                         cursor: "pointer",
                         transition: "all 0.15s ease",
                       }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.background = "#dc2626";
+                        e.currentTarget.style.background = "var(--red)";
                         e.currentTarget.style.color = "#ffffff";
                       }}
                       onMouseLeave={(e) => {
-                        e.currentTarget.style.background = "rgba(220, 38, 38, 0.08)";
-                        e.currentTarget.style.color = "#dc2626";
+                        e.currentTarget.style.background = "var(--red-soft)";
+                        e.currentTarget.style.color = "var(--red)";
                       }}
                     >
                       <Trash2 size={13} />
@@ -374,7 +316,7 @@ export default function TemplateLibraryPage() {
               maxWidth: "480px",
               width: "100%",
               padding: "28px",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
+              boxShadow: "var(--shadow-lg)",
               border: "1px solid var(--border-color)",
             }}
             onClick={(e) => e.stopPropagation()}
@@ -386,8 +328,8 @@ export default function TemplateLibraryPage() {
                     width: "42px",
                     height: "42px",
                     borderRadius: "50%",
-                    background: "rgba(220, 38, 38, 0.12)",
-                    color: "#dc2626",
+                    background: "var(--red-soft)",
+                    color: "var(--red)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -396,7 +338,7 @@ export default function TemplateLibraryPage() {
                   <AlertTriangle size={22} />
                 </div>
                 <h3 style={{ fontSize: "18px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
-                  Delete WhatsApp Template?
+                  Delete this template?
                 </h3>
               </div>
               <button
@@ -409,13 +351,13 @@ export default function TemplateLibraryPage() {
               </button>
             </div>
 
-            <p style={{ fontSize: "14px", color: "var(--text-secondary)", lineHeight: "1.6", marginBottom: "16px" }}>
+            <p style={{ fontSize: "14.5px", color: "var(--text-secondary)", lineHeight: "1.6", marginBottom: "16px" }}>
               Are you sure you want to permanently delete template <strong style={{ color: "var(--text-primary)" }}>&ldquo;{templateToDelete.name}&rdquo;</strong> from Meta WhatsApp Cloud?
             </p>
 
-            <div style={{ padding: "12px 14px", background: "var(--bg-tertiary)", borderRadius: "8px", fontSize: "13px", color: "var(--text-muted)", marginBottom: "20px" }}>
-              <div>📱 <strong>Created for:</strong> {templateToDelete.created_for?.name || "WhatsApp Sender"} ({templateToDelete.created_for?.phone_number || "Active"})</div>
-              <div style={{ marginTop: "4px" }}>⚠️ This action will permanently remove this template from your WhatsApp Business Account. Active campaigns using this template will no longer be deliverable.</div>
+            <div style={{ padding: "12px 14px", background: "var(--bg-tertiary)", borderRadius: "8px", fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "20px" }}>
+              <div><strong>Created for:</strong> {templateToDelete.created_for?.name || "WhatsApp Sender"} ({templateToDelete.created_for?.phone_number || "Active"})</div>
+              <div style={{ marginTop: "4px" }}>This action will permanently remove this template from your WhatsApp Business Account. Active campaigns using this template will no longer be deliverable.</div>
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
@@ -424,7 +366,7 @@ export default function TemplateLibraryPage() {
                 disabled={isDeleting}
                 onClick={() => setTemplateToDelete(null)}
                 className="btn-secondary"
-                style={{ padding: "10px 18px", fontSize: "14px" }}
+                style={{ padding: "10px 18px", fontSize: "14.5px" }}
               >
                 Cancel
               </button>
@@ -437,10 +379,10 @@ export default function TemplateLibraryPage() {
                   alignItems: "center",
                   gap: "8px",
                   padding: "10px 20px",
-                  fontSize: "14px",
+                  fontSize: "14.5px",
                   fontWeight: "600",
                   color: "#ffffff",
-                  background: "#dc2626",
+                  background: "var(--red)",
                   border: "none",
                   borderRadius: "8px",
                   cursor: isDeleting ? "not-allowed" : "pointer",
@@ -448,11 +390,11 @@ export default function TemplateLibraryPage() {
                 }}
               >
                 {isDeleting ? (
-                  <>Deleting from Meta...</>
+                  <>Deleting...</>
                 ) : (
                   <>
                     <Trash2 size={16} />
-                    Yes, Delete Permanently
+                    Delete template
                   </>
                 )}
               </button>

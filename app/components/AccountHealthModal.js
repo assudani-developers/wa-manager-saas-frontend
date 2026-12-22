@@ -1,132 +1,79 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Activity, AlertTriangle, CheckCircle, ShieldAlert } from "lucide-react";
+import { X } from "lucide-react";
 import { getAccountHealth } from "../lib/api";
 
-export default function AccountHealthModal({ isOpen, onClose }) {
+const QUALITY = {
+  GREEN: { label: "High", color: "var(--green)" },
+  YELLOW: { label: "Medium", color: "var(--gold)" },
+  RED: { label: "Low", color: "var(--red)" },
+};
+
+// TIER_1K, TIER_100K, TIER_UNLIMITED
+const describeLimit = (tier) => {
+  const value = String(tier || "").replace("TIER_", "");
+  if (!value) return "Not reported by Meta";
+  return value === "UNLIMITED" ? "Unlimited" : `${value} customers per day`;
+};
+
+function HealthDetails() {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    let isMounted = true;
+    let active = true;
     getAccountHealth()
-      .then((res) => {
-        if (isMounted) setData(res.data);
-      })
-      .catch((err) => {
-        if (isMounted) setError(err.response?.data?.error || err.message);
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
+      .then((res) => active && setData(res.data))
+      .catch((err) => active && setError(err.response?.data?.error || "Could not reach the server. Check your connection and try again."));
     return () => {
-      isMounted = false;
+      active = false;
     };
-  }, [isOpen]);
+  }, []);
 
-  if (!isOpen) return null;
-
-  const renderQualityBadge = (quality) => {
-    let color = "text-gray-500";
-    let bg = "bg-gray-100";
-    let Icon = Activity;
-
-    switch (quality?.toUpperCase()) {
-      case "GREEN":
-        color = "text-green-600";
-        bg = "bg-green-100";
-        Icon = CheckCircle;
-        break;
-      case "YELLOW":
-        color = "text-yellow-600";
-        bg = "bg-yellow-100";
-        Icon = AlertTriangle;
-        break;
-      case "RED":
-        color = "text-red-600";
-        bg = "bg-red-100";
-        Icon = ShieldAlert;
-        break;
-    }
-
+  if (error) return <p className="window-warning-text" role="alert">{error}</p>;
+  if (!data) {
     return (
-      <div className={`flex items-center gap-2 px-3 py-1 rounded-full ${bg} ${color} font-medium`}>
-        <Icon size={16} />
-        {quality || "UNKNOWN"}
+      <div style={{ display: "flex", justifyContent: "center", padding: "32px" }}>
+        <div className="loading-spinner" />
       </div>
     );
-  };
+  }
+
+  const quality = QUALITY[data.quality_rating?.toUpperCase()];
+  const connected = data.status === "CONNECTED";
+  const rows = [
+    ["Business name", data.verified_name || "Not verified yet"],
+    ["Number", data.display_phone_number || "Not available"],
+    ["Connection", data.status ? (connected ? "Connected" : data.status.toLowerCase().replace(/_/g, " ")) : "Not reported by Meta", data.status ? (connected ? "var(--green)" : "var(--red)") : undefined],
+    ["Message quality", quality?.label || "Not rated yet", quality?.color],
+    ["Sending limit", describeLimit(data.messaging_limit_tier)],
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
-        <div className="flex justify-between items-center p-4 border-b border-gray-100">
-          <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800">
-            <Activity className="text-blue-500" />
-            Meta Account Health
-          </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+    <div>
+      {rows.map(([label, value, color]) => (
+        <div className="fact-row" key={label}>
+          <span>{label}</span>
+          <b style={{ fontSize: "15px", color, textAlign: "right" }}>{value}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function AccountHealthModal({ isOpen, onClose }) {
+  if (!isOpen) return null;
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="WhatsApp number status" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px" }}>
+          <h2 className="modal-title" style={{ margin: "0 0 14px" }}>WhatsApp number status</h2>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ background: "none", border: 0, cursor: "pointer", color: "var(--ink-3)", padding: "4px" }}>
             <X size={20} />
           </button>
         </div>
-
-        <div className="p-6">
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="loading-spinner"></div>
-            </div>
-          ) : error ? (
-            <div className="p-4 bg-red-50 text-red-600 rounded-lg text-sm border border-red-100">
-              {error}
-            </div>
-          ) : data ? (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center pb-4 border-b border-gray-100">
-                <span className="text-gray-500 font-medium">Quality Rating</span>
-                {renderQualityBadge(data.quality_rating)}
-              </div>
-              
-              <div className="flex justify-between items-center pb-4 border-b border-gray-100">
-                <span className="text-gray-500 font-medium">Messaging Tier</span>
-                <span className="font-bold text-gray-800 bg-gray-100 px-3 py-1 rounded-lg">
-                  {data.messaging_limit_tier || "UNKNOWN"}
-                </span>
-              </div>
-
-              {data.verified_name && (
-                <div className="flex justify-between items-center pb-4 border-b border-gray-100">
-                  <span className="text-gray-500 font-medium">Verified Name</span>
-                  <span className="font-semibold text-gray-800">
-                    {data.verified_name}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex justify-between items-center pb-4 border-b border-gray-100">
-                <span className="text-gray-500 font-medium">Phone Number</span>
-                <span className="font-medium text-gray-700">
-                  {data.display_phone_number || "UNKNOWN"}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Account Status</span>
-                <span className={`font-medium ${data.status === 'CONNECTED' ? 'text-green-600' : 'text-gray-700'}`}>
-                  {data.status || "UNKNOWN"}
-                </span>
-              </div>
-              
-              <div className="mt-4 text-xs text-gray-400 text-center">
-                Data is fetched directly from Meta Cloud API
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <HealthDetails />
       </div>
     </div>
   );

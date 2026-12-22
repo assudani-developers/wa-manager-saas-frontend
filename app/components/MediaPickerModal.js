@@ -97,7 +97,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
               <h3 className="modal-title" style={{ margin: 0, fontSize: "18px", fontWeight: "700" }}>
                 {title}
               </h3>
-              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--text-muted)" }}>
+              <p style={{ margin: "2px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
                 Choose an existing image or media uploaded to your software
               </p>
             </div>
@@ -137,7 +137,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="form-input"
-              style={{ paddingLeft: "36px", height: "40px", fontSize: "13px" }}
+              style={{ paddingLeft: "36px", height: "40px", fontSize: "13.5px" }}
             />
           </div>
 
@@ -150,7 +150,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
               cursor: uploading ? "not-allowed" : "pointer",
               padding: "0 16px",
               height: "40px",
-              fontSize: "13px",
+              fontSize: "13.5px",
               fontWeight: "600",
               whiteSpace: "nowrap",
             }}
@@ -192,7 +192,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
           }}
         >
           {loading ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "240px", color: "var(--text-muted)", fontSize: "14px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "240px", color: "var(--text-muted)", fontSize: "14.5px" }}>
               Loading media gallery...
             </div>
           ) : filteredMedia.length === 0 ? (
@@ -215,12 +215,12 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
               <h4 style={{ margin: "0 0 4px", fontSize: "15px", fontWeight: "600", color: "var(--text-primary)" }}>
                 No media found
               </h4>
-              <p style={{ margin: "0 0 16px", fontSize: "13px", color: "var(--text-muted)", maxWidth: "320px" }}>
+              <p style={{ margin: "0 0 16px", fontSize: "13.5px", color: "var(--text-muted)", maxWidth: "320px" }}>
                 {searchQuery ? "No media files match your search query." : "You haven't uploaded any media files to the library yet."}
               </p>
               <label
                 className="btn-primary"
-                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13px" }}
+                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13.5px" }}
               >
                 <Upload size={16} />
                 <span>Upload First Image</span>
@@ -301,7 +301,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
                             preload="metadata"
                             style={{ width: "100%", height: "100%", objectFit: "cover" }}
                           />
-                          <div style={{ position: "absolute", bottom: "6px", left: "6px", background: "rgba(0,0,0,0.7)", color: "white", padding: "2px 6px", borderRadius: "4px", fontSize: "10px", display: "flex", alignItems: "center", gap: "4px", pointerEvents: "none" }}>
+                          <div style={{ position: "absolute", bottom: "6px", left: "6px", background: "rgba(0,0,0,0.7)", color: "white", padding: "2px 6px", borderRadius: "4px", fontSize: "11.5px", display: "flex", alignItems: "center", gap: "4px", pointerEvents: "none" }}>
                             <Video size={12} />
                             <span>Video</span>
                           </div>
@@ -309,7 +309,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
                       ) : (
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", color: "var(--text-muted)" }}>
                           <FileText size={28} />
-                          <span style={{ fontSize: "11px" }}>Document</span>
+                          <span style={{ fontSize: "12px" }}>Document</span>
                         </div>
                       )}
 
@@ -351,7 +351,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
                     <div style={{ padding: "8px 10px", display: "flex", flexDirection: "column" }}>
                       <span
                         style={{
-                          fontSize: "12px",
+                          fontSize: "12.5px",
                           fontWeight: "600",
                           color: "var(--text-primary)",
                           overflow: "hidden",
@@ -361,7 +361,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
                       >
                         {item.original_name || "Untitled"}
                       </span>
-                      <span style={{ fontSize: "10px", color: "var(--text-muted)", textTransform: "capitalize", marginTop: "2px" }}>
+                      <span style={{ fontSize: "11.5px", color: "var(--text-muted)", textTransform: "capitalize", marginTop: "2px" }}>
                         {item.resource_type || "Image"}
                       </span>
                     </div>
@@ -374,7 +374,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mediaType 
 
         {/* Footer Actions */}
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "16px", paddingTop: "12px", borderTop: "1px solid var(--border-color)" }}>
-          <button type="button" className="btn-secondary" onClick={onClose} style={{ fontSize: "13px", padding: "8px 18px" }}>
+          <button type="button" className="btn-secondary" onClick={onClose} style={{ fontSize: "13.5px", padding: "8px 18px" }}>
             Close
           </button>
         </div>

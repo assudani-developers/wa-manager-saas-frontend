@@ -51,10 +51,10 @@ export default function NetworkStatusBanner() {
     <div
       role="status"
       style={{
-        background: "#b45309",
+        background: "var(--gold)",
         color: "#ffffff",
         padding: "8px 16px",
-        fontSize: "12px",
+        fontSize: "12.5px",
         fontWeight: 600,
         display: "flex",
         alignItems: "center",

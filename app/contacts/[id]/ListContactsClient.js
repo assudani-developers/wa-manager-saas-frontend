@@ -128,7 +128,7 @@ export default function ListContactsPage() {
       }
     } catch (err) {
       console.error(err);
-      showError(err.response?.data?.error || "Failed to delete 'Not on WA' contacts");
+      showError(err.response?.data?.error || "Failed to delete 'Not on WhatsApp' contacts");
     } finally {
       setDeletingNotOnWa(false);
     }
@@ -155,12 +155,12 @@ export default function ListContactsPage() {
             <ArrowLeft size={20} />
           </Link>
           <div>
-            <h1 className="page-title">List Members</h1>
-            <p style={{ color: "var(--text-muted)", fontSize: "14px", marginTop: "4px" }}>
+            <h1 className="page-title">People in this list</h1>
+            <p style={{ color: "var(--text-muted)", fontSize: "14.5px", marginTop: "4px" }}>
               Total: <strong style={{ color: "var(--text-primary)" }}>{contacts.length}</strong> members
               {notOnWaCount > 0 && (
-                <span style={{ marginLeft: "10px", color: "#ef4444", fontWeight: "600" }}>
-                  • {notOnWaCount} Not on WA
+                <span style={{ marginLeft: "10px", color: "var(--red)", fontWeight: "600" }}>
+                  ({notOnWaCount} not on WhatsApp)
                 </span>
               )}
             </p>
@@ -175,12 +175,12 @@ export default function ListContactsPage() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "8px",
-                background: "rgba(239, 68, 68, 0.12)",
-                color: "#ef4444",
-                border: "1px solid rgba(239, 68, 68, 0.35)",
+                background: "var(--red-soft)",
+                color: "var(--red)",
+                border: "1px solid var(--red-line)",
                 padding: "8px 16px",
                 borderRadius: "8px",
-                fontSize: "14px",
+                fontSize: "14.5px",
                 fontWeight: "600",
                 cursor: deletingNotOnWa ? "not-allowed" : "pointer",
                 transition: "all 0.15s ease",
@@ -188,7 +188,7 @@ export default function ListContactsPage() {
               title="Delete all contacts not registered on WhatsApp from this list"
             >
               <Trash2 size={16} />
-              {deletingNotOnWa ? "Deleting..." : `Delete Not on WA (${notOnWaCount})`}
+              {deletingNotOnWa ? "Deleting..." : `Delete Not on WhatsApp (${notOnWaCount})`}
             </button>
           )}
           <button className="btn-primary" onClick={() => setShowAddModal(true)}>
@@ -224,10 +224,10 @@ export default function ListContactsPage() {
                 style={{
                   padding: "6px 14px",
                   borderRadius: "20px",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                   fontWeight: "600",
-                  border: filterType === "all" ? "1px solid #2563eb" : "1px solid var(--border-color)",
-                  background: filterType === "all" ? "#2563eb" : "var(--bg-secondary)",
+                  border: filterType === "all" ? "1px solid var(--royal)" : "1px solid var(--border-color)",
+                  background: filterType === "all" ? "var(--royal)" : "var(--bg-secondary)",
                   color: filterType === "all" ? "#fff" : "var(--text-secondary)",
                   cursor: "pointer",
                 }}
@@ -241,11 +241,11 @@ export default function ListContactsPage() {
                   style={{
                     padding: "6px 14px",
                     borderRadius: "20px",
-                    fontSize: "13px",
+                    fontSize: "13.5px",
                     fontWeight: "600",
-                    border: "1px solid rgba(239, 68, 68, 0.35)",
-                    background: filterType === "not_on_wa" ? "#ef4444" : "rgba(239, 68, 68, 0.08)",
-                    color: filterType === "not_on_wa" ? "#fff" : "#ef4444",
+                    border: "1px solid var(--red-line)",
+                    background: filterType === "not_on_wa" ? "var(--red)" : "var(--red-soft)",
+                    color: filterType === "not_on_wa" ? "#fff" : "var(--red)",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -253,7 +253,7 @@ export default function ListContactsPage() {
                   }}
                 >
                   <AlertCircle size={14} />
-                  Not on WA ({notOnWaCount})
+                  Not on WhatsApp ({notOnWaCount})
                 </button>
               )}
               <button
@@ -262,10 +262,10 @@ export default function ListContactsPage() {
                 style={{
                   padding: "6px 14px",
                   borderRadius: "20px",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                   fontWeight: "600",
-                  border: filterType === "valid" ? "1px solid #10b981" : "1px solid var(--border-color)",
-                  background: filterType === "valid" ? "#10b981" : "var(--bg-secondary)",
+                  border: filterType === "valid" ? "1px solid var(--green)" : "1px solid var(--border-color)",
+                  background: filterType === "valid" ? "var(--green)" : "var(--bg-secondary)",
                   color: filterType === "valid" ? "#fff" : "var(--text-secondary)",
                   cursor: "pointer",
                 }}
@@ -287,7 +287,7 @@ export default function ListContactsPage() {
                   border: "1px solid var(--border-color)",
                   background: "var(--bg-secondary)",
                   color: "var(--text-primary)",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                   width: "100%",
                   outline: "none",
                 }}
@@ -313,11 +313,11 @@ export default function ListContactsPage() {
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "520px" }}>
               <thead style={{ background: "var(--bg-tertiary)", borderBottom: "1px solid var(--border-color)", textAlign: "left" }}>
                 <tr>
-                  <th style={{ padding: "16px 20px", fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: "600" }}>Name</th>
-                  <th style={{ padding: "16px 20px", fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: "600" }}>Phone Number</th>
-                  <th style={{ padding: "16px 20px", fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: "600" }}>City</th>
-                  <th style={{ padding: "16px 20px", fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", fontWeight: "600" }}>Added On</th>
-                  <th style={{ padding: "16px 20px", width: "60px" }}></th>
+                  <th style={{ padding: "16px 20px", fontSize: "12.5px", color: "var(--text-muted)", fontWeight: "600" }}>Name</th>
+                  <th style={{ padding: "16px 20px", fontSize: "12.5px", color: "var(--text-muted)", fontWeight: "600" }}>Phone Number</th>
+                  <th style={{ padding: "16px 20px", fontSize: "12.5px", color: "var(--text-muted)", fontWeight: "600" }}>City</th>
+                  <th style={{ padding: "16px 20px", fontSize: "12.5px", color: "var(--text-muted)", fontWeight: "600" }}>Added On</th>
+                  <th style={{ padding: "16px 20px", width: "160px" }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -336,8 +336,8 @@ export default function ListContactsPage() {
                         <Phone size={14} />
                         +{c.phone_number}
                         {c.not_on_wp && (
-                          <span style={{ fontSize: "12px", background: "rgba(239, 68, 68, 0.1)", color: "#ef4444", padding: "2px 8px", borderRadius: "12px", display: "flex", alignItems: "center", gap: "4px" }}>
-                            <AlertCircle size={12} /> Not on WA
+                          <span style={{ fontSize: "12.5px", background: "var(--red-soft)", color: "var(--red)", padding: "2px 8px", borderRadius: "12px", display: "flex", alignItems: "center", gap: "4px" }}>
+                            <AlertCircle size={12} /> Not on WhatsApp
                           </span>
                         )}
                       </div>
@@ -348,8 +348,8 @@ export default function ListContactsPage() {
                         {c.city || "N/A"}
                       </div>
                     </td>
-                    <td style={{ padding: "16px 20px", color: "var(--text-muted)", fontSize: "14px" }}>
-                      {new Date(c.created_at).toLocaleDateString()}
+                    <td style={{ padding: "16px 20px", color: "var(--text-muted)", fontSize: "14.5px" }}>
+                      {new Date(c.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                     </td>
                     <td style={{ padding: "16px 20px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -358,13 +358,14 @@ export default function ListContactsPage() {
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
-                            gap: "4px",
-                            padding: "4px 8px",
+                            gap: "6px",
+                            padding: "5px 10px",
+                            whiteSpace: "nowrap",
                             borderRadius: "6px",
-                            background: "rgba(37, 99, 235, 0.08)",
-                            color: "var(--accent, #2563eb)",
+                            background: "var(--royal-soft)",
+                            color: "var(--accent, var(--royal))",
                             textDecoration: "none",
-                            fontSize: "12px",
+                            fontSize: "12.5px",
                             fontWeight: "600",
                           }}
                           title="Open Live Chat / Send WhatsApp Message"

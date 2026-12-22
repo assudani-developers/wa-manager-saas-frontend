@@ -1,6 +1,6 @@
 import axios from "axios";
+import { clearSession } from "./session";
 
-// When running in the browser, prefer same-origin relative URL so Next.js rewrites handle requests with zero CORS issues
 const getBaseUrl = () => {
   return (process.env.NEXT_PUBLIC_API_URL || "https://wa-kapil.piyushassudani.in").replace(/\/+$/, "");
 };
@@ -32,6 +32,24 @@ api.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
+// An expired or suspended login goes back to the sign-in page instead of showing empty screens
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+      const reason = error.response.data?.error || "";
+      clearSession();
+      if (/suspend|inactive|disabled/i.test(reason)) sessionStorage.setItem("login_notice", reason);
+      window.location.replace("/login");
+    }
+    return Promise.reject(error);
+  }
+);
+
+/** One key per attempt: if the same request is sent twice, the server acts on it once. */
+export const newRequestKey = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export const normalizeMediaUrl = (url) => {
   if (!url || typeof url !== "string") return url;
@@ -83,10 +101,6 @@ export const testMetaCredentials = (data) => api.post("/api/users/test-meta", da
 
 export const getListContacts = (id) => api.get(`/api/contact_lists/${id}/contacts`);
 
-
-
-
-
 export const getMessages = (contactId, limit = 100, offset = 0) =>
   api.get(`/api/messages/${contactId}`, { params: { limit, offset } });
 
@@ -115,10 +129,6 @@ export const sendTemplate = (contactId, templateName, languageCode = "en_US", co
     channel_id: channelId || undefined,
   });
 
-
-
-
-
 export const getCampaigns = () => api.get("/api/campaigns");
 
 export const getCampaign = (id) => api.get(`/api/campaigns/${id}`);
@@ -127,10 +137,6 @@ export const createCampaign = (formData) =>
   api.post("/api/campaigns", formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
-
-
-
-
 
 export const getTemplates = (params) => api.get("/api/templates", { params });
 
@@ -141,10 +147,6 @@ export const deleteTemplate = (name, hsmId = null, channelId = null) =>
       ...(channelId ? { channel_id: channelId } : {}),
     },
   });
-
-
-
-
 
 export const getMedia = () => api.get("/api/media");
 
@@ -166,7 +168,8 @@ export const deleteNotOnWaContacts = (listId) => api.delete(`/api/contact_lists/
 // Billing & Wallet API
 export const getBillingSummary = (params) => api.get("/api/billing/summary", { params });
 export const getBillingTransactions = (params) => api.get("/api/billing/transactions", { params });
-export const rechargeClientWallet = (data) => api.post("/api/billing/recharge", data);
+export const rechargeClientWallet = (data, requestKey) =>
+  api.post("/api/billing/recharge", data, { headers: { "Idempotency-Key": requestKey || newRequestKey() } });
 export const getAdminBillingClients = () => api.get("/api/billing/admin/clients");
 
 export default api;

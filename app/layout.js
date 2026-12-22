@@ -1,18 +1,16 @@
 import "./globals.css";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Hanken_Grotesk, Marcellus } from "next/font/google";
 import SidebarNav from "./components/SidebarNav";
 import AuthGuard from "./components/AuthGuard";
 import AppFooter from "./components/AppFooter";
 import ClientSwitcher from "./components/ClientSwitcher";
 import NetworkStatusBanner from "./components/NetworkStatusBanner";
 import { ToastProvider } from "./components/ToastProvider";
+import brand from "./lib/brand";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-  variable: "--font-sans",
-});
+// Marcellus echoes the flared lettering of the Assudani mark; Hanken Grotesk does the reading work
+const display = Marcellus({ subsets: ["latin"], weight: "400", display: "swap", variable: "--font-display" });
+const body = Hanken_Grotesk({ subsets: ["latin", "latin-ext"], display: "swap", variable: "--font-body" });
 
 export const viewport = {
   width: "device-width",
@@ -23,19 +21,19 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: "Assudani WA Automations | Enterprise WhatsApp Marketing & CRM",
-  description: "Enterprise WhatsApp marketing, broadcast campaigns, real-time live chat, and customer CRM powered by Assudani WA Automations. Designed & developed by Assudani Group & piyushassudani.in",
+  title: { default: brand.name, template: `%s | ${brand.name}` },
+  description: `${brand.tagline}. By ${brand.company}.`,
   icons: {
-    icon: "/logo.webp",
+    icon: "/mark.webp",
     shortcut: "/favicon.ico",
-    apple: "/logo.webp",
+    apple: "/mark.webp",
   },
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={plusJakarta.variable} style={{ height: "100%", overflow: "hidden" }}>
-      <body className={plusJakarta.className} style={{ margin: 0, height: "100%", overflow: "hidden" }}>
+    <html lang="en" className={`${display.variable} ${body.variable}`} style={{ height: "100%", overflow: "hidden" }}>
+      <body style={{ margin: 0, height: "100%", overflow: "hidden" }}>
         <ToastProvider>
           <div className="app-layout" style={{ display: "flex", height: "100dvh", overflow: "hidden" }}>
             <SidebarNav />

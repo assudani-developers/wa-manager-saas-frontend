@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Wallet,
@@ -29,20 +29,14 @@ import {
   getClientsDropdown,
   getAdminBillingClients,
   getMe,
+  newRequestKey,
 } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import { useToast } from "../components/ToastProvider";
 
-const formatCurrency = (val) => {
-  const num = parseFloat(val || 0);
-  if (isNaN(num)) return "0.00";
-  const str = num.toFixed(4);
-  const trimmed = str.replace(/0+$/, "").replace(/\.$/, ".00");
-  if (!trimmed.includes(".")) return `${trimmed}.00`;
-  const decimals = trimmed.split(".")[1];
-  if (decimals.length === 1) return `${trimmed}0`;
-  return trimmed;
-};
+// Message rates can be fractions of a paisa, so show up to four decimals when they matter
+const formatCurrency = (val) =>
+  (parseFloat(val) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 export default function BillingPage() {
   const router = useRouter();
@@ -71,6 +65,7 @@ export default function BillingPage() {
   const [rechargeAction, setRechargeAction] = useState("add"); // "add" | "deduct"
   const [rechargeDescription, setRechargeDescription] = useState("");
   const [submittingRecharge, setSubmittingRecharge] = useState(false);
+  const rechargeKey = useRef(null);
 
   useEffect(() => {
     try {
@@ -132,9 +127,9 @@ export default function BillingPage() {
     } catch (e) {}
   }, []);
 
-  const loadBillingData = useCallback(async (isRefresh = false) => {
+  const loadBillingData = useCallback(async (isRefresh = false, isSilent = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else if (!isSilent) setLoading(true);
 
     try {
       const sumParams = {};
@@ -160,7 +155,7 @@ export default function BillingPage() {
       setTotalCount(txRes.data.total || 0);
 
       if (isRefresh) {
-        showSuccess("Billing ledger updated in real time.");
+        showSuccess("Wallet is up to date.");
       }
     } catch (err) {
       console.error("Failed to load billing:", err);
@@ -179,7 +174,7 @@ export default function BillingPage() {
         window.location.replace("/dashboard");
         return;
       }
-      showError(err.response?.data?.error || "Failed to load billing data.");
+      if (!isSilent) showError(err.response?.data?.error || "Failed to load billing data.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -194,8 +189,17 @@ export default function BillingPage() {
   useEffect(() => {
     const socket = getSocket();
 
+    // A running campaign sends many events a second: refresh quietly, at most every 5 seconds
+    let timer = null;
     const handleUpdate = () => {
-      loadBillingData(false);
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        refreshQuietly();
+      }, 5000);
+    };
+    const refreshQuietly = () => {
+      loadBillingData(false, true);
       if (isMasterAdmin) {
         getAdminBillingClients()
           .then((res) => setAdminClientsList(res.data?.clients || []))
@@ -207,7 +211,7 @@ export default function BillingPage() {
       try {
         const userStr = typeof window !== "undefined" ? localStorage.getItem("user") : null;
         const user = userStr ? JSON.parse(userStr) : null;
-        if (user && user.id === data.user_id && !data.show_billing) {
+        if (user && [user.id, user.parent_client_id].includes(data.user_id) && !data.show_billing) {
           showError("Billing dashboard access has been disabled by administrator.");
           router.push("/dashboard");
         }
@@ -220,6 +224,7 @@ export default function BillingPage() {
     socket.on("billing_visibility_changed", handleVisibility);
 
     return () => {
+      clearTimeout(timer);
       socket.off("wallet_updated", handleUpdate);
       socket.off("new_message", handleUpdate);
       socket.off("campaign_progress", handleUpdate);
@@ -241,6 +246,9 @@ export default function BillingPage() {
     }
 
     setSubmittingRecharge(true);
+    // Retrying the same recharge after a network error must not add the money twice
+    const details = [rechargeClientId, amt, rechargeAction, rechargeDescription.trim()].join("|");
+    if (rechargeKey.current?.details !== details) rechargeKey.current = { details, key: newRequestKey() };
     try {
       const isDeduct = rechargeAction === "deduct";
       const res = await rechargeClientWallet({
@@ -252,7 +260,8 @@ export default function BillingPage() {
             ? `Admin Fund Deduction (-₹${amt.toFixed(2)})`
             : `Wallet recharge (+₹${amt.toFixed(2)})`),
         action: rechargeAction,
-      });
+      }, rechargeKey.current.key);
+      rechargeKey.current = null;
 
       showSuccess(res.data?.message || (isDeduct ? "Funds deducted successfully!" : "Wallet credited successfully!"));
       setIsRechargeModalOpen(false);
@@ -269,14 +278,14 @@ export default function BillingPage() {
     const c = (cat || "").toLowerCase();
     switch (c) {
       case "marketing":
-        return { label: "Marketing", bg: "rgba(124, 58, 237, 0.1)", color: "#7c3aed", border: "rgba(124, 58, 237, 0.25)" };
+        return { label: "Marketing", bg: "var(--plum-soft)", color: "var(--plum)", border: "var(--plum-line)" };
       case "utility":
-        return { label: "Utility", bg: "rgba(37, 99, 235, 0.1)", color: "#2563eb", border: "rgba(37, 99, 235, 0.25)" };
+        return { label: "Utility", bg: "var(--royal-soft)", color: "var(--royal)", border: "var(--royal-line)" };
       case "authentication":
-        return { label: "Auth / OTP", bg: "rgba(217, 119, 6, 0.1)", color: "#d97706", border: "rgba(217, 119, 6, 0.25)" };
+        return { label: "Auth / OTP", bg: "var(--gold-soft)", color: "var(--gold)", border: "var(--gold-line)" };
       case "service":
       default:
-        return { label: "Service / Chat", bg: "rgba(16, 185, 129, 0.1)", color: "#059669", border: "rgba(16, 185, 129, 0.25)" };
+        return { label: "Service / Chat", bg: "var(--green-soft)", color: "var(--green)", border: "var(--green-line)" };
     }
   };
 
@@ -285,7 +294,7 @@ export default function BillingPage() {
   }
 
   return (
-    <div className="page-container" style={{ paddingBottom: "40px" }}>
+    <div className="page-container overview">
       {/* Header Bar */}
       <div
         className="page-header"
@@ -295,41 +304,41 @@ export default function BillingPage() {
           alignItems: "flex-start",
           flexWrap: "wrap",
           gap: "14px",
-          marginBottom: "24px",
+          marginBottom: "22px",
+          padding: 0,
         }}
       >
         <div>
           <h1 className="page-title" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <Wallet size={26} color="var(--accent)" />
-            Message Billing &amp; Funds
+            Wallet
           </h1>
-          <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "4px 0 0" }}>
-            Transparent per-message fund deductions, official category rates, and live balance ledger
+          <p style={{ fontSize: "14px", color: "var(--text-muted)", margin: "4px 0 0" }}>
+            Your balance, what each message cost, and every recharge.
           </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           {isMasterAdmin && (
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <label style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-secondary)" }}>Client Ledger:</label>
+              <label style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--text-secondary)" }}>Client</label>
               <select
                 value={selectedAdminClientId}
                 onChange={(e) => setSelectedAdminClientId(e.target.value)}
                 style={{
                   padding: "8px 12px",
                   borderRadius: "10px",
-                  border: "1px solid var(--border-color, #cbd5e1)",
+                  border: "1px solid var(--border-color, var(--line-strong))",
                   background: "#ffffff",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                   fontWeight: "600",
                   color: "var(--text-primary)",
                   cursor: "pointer",
                 }}
               >
-                <option value="all">🏢 All Clients (Global Aggregated)</option>
+                <option value="all">All clients</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
-                    👤 {c.username}
+                    {c.username}
                   </option>
                 ))}
               </select>
@@ -345,15 +354,15 @@ export default function BillingPage() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "8px",
-                fontSize: "13px",
+                fontSize: "13.5px",
                 padding: "9px 16px",
                 borderRadius: "10px",
-                background: "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
-                boxShadow: "0 2px 8px rgba(0, 34, 119, 0.25)",
+                background: "var(--royal)",
+                boxShadow: "var(--shadow-sm)",
               }}
             >
               <PlusCircle size={16} />
-              <span>Add Funds / Recharge</span>
+              <span>Add money</span>
             </button>
           )}
 
@@ -366,7 +375,7 @@ export default function BillingPage() {
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
-              fontSize: "13px",
+              fontSize: "13.5px",
               padding: "9px 14px",
               borderRadius: "10px",
             }}
@@ -386,46 +395,46 @@ export default function BillingPage() {
           marginBottom: "24px",
         }}
       >
-        {/* Card 1: Available Wallet Balance */}
+        {/* Card 1: Balance Balance */}
         <div
           style={{
-            background: "linear-gradient(135deg, #002277 0%, #1e3a8a 100%)",
+            background: "var(--royal)",
             borderRadius: "16px",
             padding: "20px 24px",
             color: "#ffffff",
-            boxShadow: "0 4px 14px rgba(0, 34, 119, 0.2)",
+            boxShadow: "var(--shadow-sm)",
             position: "relative",
             overflow: "hidden",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", opacity: 0.85 }}>
-              Available Wallet Funds
+            <span style={{ fontSize: "12.5px", fontWeight: 700, opacity: 0.85 }}>
+              Balance
             </span>
             <span
               style={{
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 700,
                 padding: "3px 8px",
                 borderRadius: "20px",
-                background: (summary?.wallet_balance || 0) > 10 ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)",
-                color: "#ffffff",
+                background: "#ffffff",
+                color: (summary?.wallet_balance || 0) > 10 ? "var(--green)" : "var(--red)",
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "4px",
               }}
             >
-              <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: (summary?.wallet_balance || 0) > 10 ? "#10b981" : "#ef4444" }} />
-              {(summary?.wallet_balance || 0) > 10 ? "Active Balance" : "Low Funds"}
+              <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: (summary?.wallet_balance || 0) > 10 ? "var(--green)" : "var(--red)" }} />
+              {(summary?.wallet_balance || 0) > 10 ? "Enough to send" : "Running low"}
             </span>
           </div>
 
-          <div style={{ fontSize: "32px", fontWeight: 800, margin: "6px 0", letterSpacing: "-0.5px" }}>
+          <div style={{ fontSize: "32px", fontWeight: 700, margin: "6px 0", letterSpacing: "-0.5px" }}>
             ₹{formatCurrency(summary?.wallet_balance)}
           </div>
 
-          <p style={{ margin: 0, fontSize: "12px", opacity: 0.8, lineHeight: 1.4 }}>
-            Direct messages and campaigns automatically deduct from this balance. Zero charges on failed delivery.
+          <p style={{ margin: 0, fontSize: "12.5px", opacity: 0.8, lineHeight: 1.4 }}>
+            Messages are paid from this balance. If one is not delivered, the money comes back.
           </p>
         </div>
 
@@ -433,23 +442,23 @@ export default function BillingPage() {
         <div
           style={{
             background: "#ffffff",
-            border: "1px solid #e2e8f0",
+            border: "1px solid var(--line)",
             borderRadius: "16px",
             padding: "20px 24px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px", color: "#64748b" }}>
-            <TrendingDown size={16} color="#ef4444" />
-            <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-              Total Funds Used
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px", color: "var(--ink-3)" }}>
+            <TrendingDown size={16} color="var(--red)" />
+            <span style={{ fontSize: "12.5px", fontWeight: 700 }}>
+              Spent on messages
             </span>
           </div>
-          <div style={{ fontSize: "28px", fontWeight: 800, color: "#090d16", margin: "6px 0" }}>
+          <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
             ₹{formatCurrency(summary?.total_spent)}
           </div>
-          <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
-            Total message deductions logged across all successful sends
+          <p style={{ margin: 0, fontSize: "12.5px", color: "var(--ink-3)" }}>
+            Refunds for undelivered messages are not counted.
           </p>
         </div>
 
@@ -457,23 +466,23 @@ export default function BillingPage() {
         <div
           style={{
             background: "#ffffff",
-            border: "1px solid #e2e8f0",
+            border: "1px solid var(--line)",
             borderRadius: "16px",
             padding: "20px 24px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px", color: "#64748b" }}>
-            <Zap size={16} color="#2563eb" />
-            <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-              Messages Dispatched
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px", color: "var(--ink-3)" }}>
+            <Zap size={16} color="var(--royal)" />
+            <span style={{ fontSize: "12.5px", fontWeight: 700 }}>
+              Messages sent
             </span>
           </div>
-          <div style={{ fontSize: "28px", fontWeight: 800, color: "#090d16", margin: "6px 0" }}>
-            {(summary?.total_messages_sent || 0).toLocaleString()}
+          <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
+            {(summary?.total_messages_sent || 0).toLocaleString("en-IN")}
           </div>
-          <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
-            Official WhatsApp Business Cloud API delivered messages
+          <p style={{ margin: 0, fontSize: "12.5px", color: "var(--ink-3)" }}>
+            Campaigns, templates and chat replies.
           </p>
         </div>
       </div>
@@ -484,53 +493,47 @@ export default function BillingPage() {
           style={{
             background: "#ffffff",
             borderRadius: "16px",
-            border: "1px solid var(--border-color, #e2e8f0)",
+            border: "1px solid var(--border-color, var(--line))",
             padding: "20px 24px",
             marginBottom: "24px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
             <div>
               <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--text-primary)" }}>
-                💰 Client Wallets &amp; Money Management
+                Client wallets
               </h3>
-              <p style={{ margin: "2px 0 0", fontSize: "12.5px", color: "var(--text-muted)" }}>
-                Live balances, total consumption, and instant recharge controls for each client account
+              <p style={{ margin: "2px 0 0", fontSize: "13px", color: "var(--text-muted)" }}>
+                Balance and spend for each client.
               </p>
             </div>
           </div>
 
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
               <thead>
-                <tr style={{ borderBottom: "2px solid #f1f5f9", background: "#f8fafc" }}>
-                  <th style={{ padding: "8px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11px", textTransform: "uppercase" }}>Client Username</th>
-                  <th style={{ padding: "8px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11px", textTransform: "uppercase" }}>Role</th>
-                  <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: "11px", textTransform: "uppercase" }}>Available Wallet</th>
-                  <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: "11px", textTransform: "uppercase" }}>Total Consumed</th>
-                  <th style={{ padding: "8px 12px", textAlign: "center", color: "#64748b", fontWeight: 700, fontSize: "11px", textTransform: "uppercase" }}>Messages Sent</th>
-                  <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: "11px", textTransform: "uppercase" }}>Quick Action</th>
+                <tr style={{ borderBottom: "2px solid var(--sunken)", background: "var(--canvas)" }}>
+                  <th style={{ padding: "8px 12px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12px" }}>Client</th>
+                  <th style={{ padding: "8px 12px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12px" }}>Balance</th>
+                  <th style={{ padding: "8px 12px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12px" }}>Spent</th>
+                  <th style={{ padding: "8px 12px", textAlign: "center", color: "var(--ink-3)", fontWeight: 700, fontSize: "12px" }}>Messages</th>
+                  <th style={{ padding: "8px 12px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12px" }}>Change balance</th>
                 </tr>
               </thead>
               <tbody>
                 {adminClientsList.map((cl) => (
-                  <tr key={cl.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                    <td style={{ padding: "12px", fontWeight: 700, color: "#0f172a" }}>
-                      👤 {cl.username}
+                  <tr key={cl.id} style={{ borderBottom: "1px solid var(--sunken)" }}>
+                    <td style={{ padding: "12px", fontWeight: 700, color: "var(--ink)" }}>
+                      {cl.username}
                     </td>
-                    <td style={{ padding: "12px" }}>
-                      <span style={{ fontSize: "11px", fontWeight: 600, padding: "2px 8px", borderRadius: "12px", background: "rgba(37, 99, 235, 0.08)", color: "#2563eb" }}>
-                        Client Workspace
-                      </span>
-                    </td>
-                    <td style={{ padding: "12px", textAlign: "right", fontWeight: 800, color: "#059669", fontSize: "14px" }}>
+                    <td style={{ padding: "12px", textAlign: "right", fontWeight: 700, color: "var(--green)", fontSize: "14.5px" }}>
                       ₹{formatCurrency(cl.wallet_balance)}
                     </td>
-                    <td style={{ padding: "12px", textAlign: "right", fontWeight: 600, color: "#64748b" }}>
+                    <td style={{ padding: "12px", textAlign: "right", fontWeight: 600, color: "var(--ink-3)" }}>
                       ₹{formatCurrency(cl.total_spent)}
                     </td>
-                    <td style={{ padding: "12px", textAlign: "center", fontWeight: 600, color: "#0f172a" }}>
+                    <td style={{ padding: "12px", textAlign: "center", fontWeight: 600, color: "var(--ink)" }}>
                       {cl.total_messages || 0}
                     </td>
                     <td style={{ padding: "12px", textAlign: "right" }}>
@@ -546,14 +549,14 @@ export default function BillingPage() {
                             padding: "6px 12px",
                             borderRadius: "8px",
                             border: "none",
-                            background: "#002277",
+                            background: "var(--royal)",
                             color: "#ffffff",
-                            fontSize: "12px",
+                            fontSize: "12.5px",
                             fontWeight: 600,
                             cursor: "pointer",
                           }}
                         >
-                          + Add Funds
+                          Add
                         </button>
                         <button
                           type="button"
@@ -565,15 +568,15 @@ export default function BillingPage() {
                           style={{
                             padding: "6px 12px",
                             borderRadius: "8px",
-                            border: "1px solid #fecdd3",
-                            background: "#fff1f2",
-                            color: "#e11d48",
-                            fontSize: "12px",
+                            border: "1px solid var(--red-line)",
+                            background: "var(--red-soft)",
+                            color: "var(--red)",
+                            fontSize: "12.5px",
                             fontWeight: 600,
                             cursor: "pointer",
                           }}
                         >
-                          − Deduct
+                          Deduct
                         </button>
                       </div>
                     </td>
@@ -589,10 +592,10 @@ export default function BillingPage() {
       <div
         style={{
           background: "#ffffff",
-          border: "1px solid #e2e8f0",
+          border: "1px solid var(--line)",
           borderRadius: "16px",
           padding: "20px",
-          boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+          boxShadow: "var(--shadow-sm)",
         }}
       >
         {/* Ledger Header & Filters */}
@@ -607,11 +610,11 @@ export default function BillingPage() {
           }}
         >
           <div>
-            <h2 style={{ fontSize: "16px", fontWeight: 800, color: "#090d16", margin: 0 }}>
-              Live Message Ledger ({totalCount})
+            <h2 style={{ fontSize: "16px", fontWeight: 700, color: "var(--ink)", margin: 0 }}>
+              Statement
             </h2>
-            <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0 0" }}>
-              Itemized statement of every message sent, funds deducted, and admin recharges
+            <p style={{ fontSize: "12.5px", color: "var(--ink-3)", margin: "2px 0 0" }}>
+              {totalCount.toLocaleString("en-IN")} entries: messages, refunds and recharges
             </p>
           </div>
 
@@ -620,7 +623,7 @@ export default function BillingPage() {
             <div style={{ position: "relative" }}>
               <Search
                 size={14}
-                style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }}
+                style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--ink-3)" }}
               />
               <input
                 type="text"
@@ -630,9 +633,9 @@ export default function BillingPage() {
                 style={{
                   padding: "7px 12px 7px 32px",
                   borderRadius: "8px",
-                  border: "1px solid #cbd5e1",
-                  fontSize: "12.5px",
-                  width: "180px",
+                  border: "1px solid var(--line-strong)",
+                  fontSize: "13px",
+                  width: "210px",
                 }}
               />
             </div>
@@ -644,14 +647,14 @@ export default function BillingPage() {
               style={{
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                fontSize: "12.5px",
+                border: "1px solid var(--line-strong)",
+                fontSize: "13px",
                 fontWeight: 600,
-                color: "#334155",
-                background: "#f8fafc",
+                color: "var(--ink-2)",
+                background: "var(--canvas)",
               }}
             >
-              <option value="all">All Categories</option>
+              <option value="all">All categories</option>
               <option value="marketing">Marketing Messages</option>
               <option value="utility">Utility Updates</option>
               <option value="service">Live Chat / Service</option>
@@ -665,14 +668,14 @@ export default function BillingPage() {
               style={{
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                fontSize: "12.5px",
+                border: "1px solid var(--line-strong)",
+                fontSize: "13px",
                 fontWeight: 600,
-                color: "#334155",
-                background: "#f8fafc",
+                color: "var(--ink-2)",
+                background: "var(--canvas)",
               }}
             >
-              <option value="all">All Types</option>
+              <option value="all">All types</option>
               <option value="debit">Deductions Only</option>
               <option value="credit">Wallet Recharges</option>
               <option value="refund">Refunds</option>
@@ -682,32 +685,32 @@ export default function BillingPage() {
 
         {/* Ledger Table */}
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
             <thead>
-              <tr style={{ borderBottom: "2px solid #f1f5f9", background: "#f8fafc" }}>
-                <th style={{ padding: "10px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Time &amp; Date</th>
+              <tr style={{ borderBottom: "2px solid var(--sunken)", background: "var(--canvas)" }}>
+                <th style={{ padding: "10px 12px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Date</th>
                 {isMasterAdmin && (
-                  <th style={{ padding: "10px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Client</th>
+                  <th style={{ padding: "10px 12px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Client</th>
                 )}
-                <th style={{ padding: "10px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Recipient / Target</th>
-                <th style={{ padding: "10px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Category</th>
-                <th style={{ padding: "10px 12px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Description</th>
-                <th style={{ padding: "10px 12px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Amount</th>
-                <th style={{ padding: "10px 12px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Balance After</th>
-                <th style={{ padding: "10px 12px", textAlign: "center", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase" }}>Status</th>
+                <th style={{ padding: "10px 12px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Sent to</th>
+                <th style={{ padding: "10px 12px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Category</th>
+                <th style={{ padding: "10px 12px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Description</th>
+                <th style={{ padding: "10px 12px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Amount</th>
+                <th style={{ padding: "10px 12px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Balance</th>
+                <th style={{ padding: "10px 12px", textAlign: "center", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>Status</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={isMasterAdmin ? 8 : 7} style={{ padding: "40px", textAlign: "center", color: "#94a3b8" }}>
-                    Loading billing statement...
+                  <td colSpan={isMasterAdmin ? 8 : 7} style={{ padding: "40px", textAlign: "center", color: "var(--ink-3)" }}>
+                    Loading statement...
                   </td>
                 </tr>
               ) : transactions.length === 0 ? (
                 <tr>
-                  <td colSpan={isMasterAdmin ? 8 : 7} style={{ padding: "40px", textAlign: "center", color: "#94a3b8" }}>
-                    No message transactions match your active filters.
+                  <td colSpan={isMasterAdmin ? 8 : 7} style={{ padding: "40px", textAlign: "center", color: "var(--ink-3)" }}>
+                    No entries match these filters.
                   </td>
                 </tr>
               ) : (
@@ -725,9 +728,9 @@ export default function BillingPage() {
                   });
 
                   return (
-                    <tr key={tx.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                    <tr key={tx.id} style={{ borderBottom: "1px solid var(--sunken)" }}>
                       {/* Date */}
-                      <td style={{ padding: "12px", color: "#64748b", whiteSpace: "nowrap", fontSize: "12px" }}>
+                      <td style={{ padding: "12px", color: "var(--ink-3)", whiteSpace: "nowrap", fontSize: "12.5px" }}>
                         {formattedDate}
                       </td>
 
@@ -736,15 +739,15 @@ export default function BillingPage() {
                         <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
                           <span
                             style={{
-                              fontSize: "11px",
+                              fontSize: "12px",
                               fontWeight: 700,
                               padding: "2px 8px",
                               borderRadius: "6px",
-                              background: "rgba(59, 130, 246, 0.1)",
-                              color: "#2563eb",
+                              background: "var(--royal-soft)",
+                              color: "var(--royal)",
                             }}
                           >
-                            👤 {tx.client_username || "Direct Inbound"}
+                            {tx.client_username || "No client"}
                           </span>
                         </td>
                       )}
@@ -753,15 +756,15 @@ export default function BillingPage() {
                       <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
                         {tx.recipient_phone ? (
                           <div>
-                            <div style={{ fontWeight: 700, color: "#0f172a" }}>
+                            <div style={{ fontWeight: 700, color: "var(--ink)" }}>
                               {tx.recipient_name || tx.recipient_phone}
                             </div>
                             {tx.recipient_name && (
-                              <div style={{ fontSize: "11px", color: "#64748b" }}>{tx.recipient_phone}</div>
+                              <div style={{ fontSize: "12px", color: "var(--ink-3)" }}>{tx.recipient_phone}</div>
                             )}
                           </div>
                         ) : (
-                          <span style={{ color: "#94a3b8", fontSize: "12px" }}>Platform Admin</span>
+                          <span style={{ color: "var(--ink-3)", fontSize: "12.5px" }}>Recharge by admin</span>
                         )}
                       </td>
 
@@ -769,7 +772,7 @@ export default function BillingPage() {
                       <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
                         <span
                           style={{
-                            fontSize: "11px",
+                            fontSize: "12px",
                             fontWeight: 700,
                             padding: "3px 8px",
                             borderRadius: "12px",
@@ -783,8 +786,8 @@ export default function BillingPage() {
                       </td>
 
                       {/* Description */}
-                      <td style={{ padding: "12px", color: "#334155", maxWidth: "260px" }}>
-                        <div style={{ fontSize: "12.5px", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <td style={{ padding: "12px", color: "var(--ink-2)", maxWidth: "260px" }}>
+                        <div style={{ fontSize: "13px", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {tx.description || "Message dispatch"}
                         </div>
                       </td>
@@ -793,17 +796,17 @@ export default function BillingPage() {
                       <td style={{ padding: "12px", textAlign: "right", whiteSpace: "nowrap" }}>
                         <span
                           style={{
-                            fontWeight: 800,
-                            fontSize: "13.5px",
-                            color: isDebit ? "#ef4444" : "#059669",
+                            fontWeight: 700,
+                            fontSize: "14px",
+                            color: isDebit ? "var(--red)" : "var(--green)",
                           }}
                         >
                           {isDebit ? `-₹${formatCurrency(tx.amount)}` : `+₹${formatCurrency(tx.amount)}`}
                         </span>
                       </td>
 
-                      {/* Balance After */}
-                      <td style={{ padding: "12px", textAlign: "right", whiteSpace: "nowrap", fontWeight: 600, color: "#0f172a" }}>
+                      {/* Balance */}
+                      <td style={{ padding: "12px", textAlign: "right", whiteSpace: "nowrap", fontWeight: 600, color: "var(--ink)" }}>
                         ₹{formatCurrency(tx.balance_after)}
                       </td>
 
@@ -811,12 +814,12 @@ export default function BillingPage() {
                       <td style={{ padding: "12px", textAlign: "center", whiteSpace: "nowrap" }}>
                         <span
                           style={{
-                            fontSize: "11px",
+                            fontSize: "12px",
                             fontWeight: 700,
                             padding: "2px 8px",
                             borderRadius: "10px",
-                            background: tx.status === "refunded" ? "rgba(239, 68, 68, 0.1)" : "rgba(16, 185, 129, 0.1)",
-                            color: tx.status === "refunded" ? "#ef4444" : "#059669",
+                            background: tx.status === "refunded" ? "var(--red-soft)" : "var(--green-soft)",
+                            color: tx.status === "refunded" ? "var(--red)" : "var(--green)",
                           }}
                         >
                           {tx.status === "refunded" ? "Refunded" : "Completed"}
@@ -853,34 +856,34 @@ export default function BillingPage() {
               maxWidth: "460px",
               width: "100%",
               padding: "24px",
-              boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)",
+              boxShadow: "var(--shadow-lg)",
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: rechargeAction === "deduct" ? "rgba(225, 29, 72, 0.1)" : "rgba(0, 34, 119, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: rechargeAction === "deduct" ? "#e11d48" : "#002277" }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: rechargeAction === "deduct" ? "var(--red-soft)" : "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: rechargeAction === "deduct" ? "var(--red)" : "var(--royal)" }}>
                   <PlusCircle size={20} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#090d16" }}>
-                    {rechargeAction === "deduct" ? "Deduct Funds / Adjust Wallet" : "Add Funds / Recharge Wallet"}
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--ink)" }}>
+                    {rechargeAction === "deduct" ? "Deduct money" : "Add money"}
                   </h3>
-                  <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
-                    {rechargeAction === "deduct" ? "Reduce client balance or reverse manual credits" : "Credit client balance for sending WhatsApp messages"}
+                  <p style={{ margin: 0, fontSize: "12.5px", color: "var(--ink-3)" }}>
+                    {rechargeAction === "deduct" ? "Reduces this client's balance." : "Adds to this client's balance."}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRechargeModalOpen(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-3)" }}
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Action Mode Toggle */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", background: "#f1f5f9", padding: "4px", borderRadius: "10px", marginBottom: "16px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", background: "var(--sunken)", padding: "4px", borderRadius: "10px", marginBottom: "16px" }}>
               <button
                 type="button"
                 onClick={() => setRechargeAction("add")}
@@ -888,15 +891,15 @@ export default function BillingPage() {
                   padding: "8px 12px",
                   borderRadius: "8px",
                   border: "none",
-                  fontSize: "12.5px",
+                  fontSize: "13px",
                   fontWeight: 700,
                   cursor: "pointer",
-                  background: rechargeAction === "add" ? "#002277" : "transparent",
-                  color: rechargeAction === "add" ? "#ffffff" : "#64748b",
+                  background: rechargeAction === "add" ? "var(--royal)" : "transparent",
+                  color: rechargeAction === "add" ? "#ffffff" : "var(--ink-3)",
                   transition: "all 0.15s ease",
                 }}
               >
-                + Add / Credit Funds
+                Add money
               </button>
               <button
                 type="button"
@@ -905,23 +908,23 @@ export default function BillingPage() {
                   padding: "8px 12px",
                   borderRadius: "8px",
                   border: "none",
-                  fontSize: "12.5px",
+                  fontSize: "13px",
                   fontWeight: 700,
                   cursor: "pointer",
-                  background: rechargeAction === "deduct" ? "#e11d48" : "transparent",
-                  color: rechargeAction === "deduct" ? "#ffffff" : "#64748b",
+                  background: rechargeAction === "deduct" ? "var(--red)" : "transparent",
+                  color: rechargeAction === "deduct" ? "#ffffff" : "var(--ink-3)",
                   transition: "all 0.15s ease",
                 }}
               >
-                − Deduct / Debit Funds
+                Deduct money
               </button>
             </div>
 
             <form onSubmit={handleRechargeSubmit}>
               {/* Select Client */}
               <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", fontSize: "12.5px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
-                  Select Client Account
+                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
+                  Client
                 </label>
                 <select
                   value={rechargeClientId}
@@ -930,15 +933,15 @@ export default function BillingPage() {
                     width: "100%",
                     padding: "10px 12px",
                     borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "13.5px",
+                    border: "1px solid var(--line-strong)",
+                    fontSize: "14px",
                     fontWeight: 600,
-                    color: "#0f172a",
-                    background: "#f8fafc",
+                    color: "var(--ink)",
+                    background: "var(--canvas)",
                   }}
                   required
                 >
-                  <option value="">-- Choose Client Organization --</option>
+                  <option value="">Choose a client</option>
                   {clients.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.username}
@@ -949,8 +952,8 @@ export default function BillingPage() {
 
               {/* Amount Input */}
               <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", fontSize: "12.5px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
-                  {rechargeAction === "deduct" ? "Deduction Amount (INR ₹)" : "Recharge Amount (INR ₹)"}
+                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
+                  {rechargeAction === "deduct" ? "Amount in ₹" : "Amount in ₹"}
                 </label>
                 <input
                   type="number"
@@ -963,10 +966,10 @@ export default function BillingPage() {
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid var(--line-strong)",
                     fontSize: "16px",
-                    fontWeight: 800,
-                    color: rechargeAction === "deduct" ? "#e11d48" : "#002277",
+                    fontWeight: 700,
+                    color: rechargeAction === "deduct" ? "var(--red)" : "var(--royal)",
                   }}
                   required
                 />
@@ -980,11 +983,11 @@ export default function BillingPage() {
                       style={{
                         padding: "4px 10px",
                         borderRadius: "8px",
-                        fontSize: "11.5px",
+                        fontSize: "12.5px",
                         fontWeight: 700,
-                        background: rechargeAmount === String(amt) ? (rechargeAction === "deduct" ? "#e11d48" : "#002277") : "#f1f5f9",
-                        color: rechargeAmount === String(amt) ? "#ffffff" : "#475569",
-                        border: "1px solid #e2e8f0",
+                        background: rechargeAmount === String(amt) ? (rechargeAction === "deduct" ? "var(--red)" : "var(--royal)") : "var(--sunken)",
+                        color: rechargeAmount === String(amt) ? "#ffffff" : "var(--ink-2)",
+                        border: "1px solid var(--line)",
                         cursor: "pointer",
                       }}
                     >
@@ -996,8 +999,8 @@ export default function BillingPage() {
 
               {/* Note / Description */}
               <div style={{ marginBottom: "20px" }}>
-                <label style={{ display: "block", fontSize: "12.5px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
-                  {rechargeAction === "deduct" ? "Deduction Reason (Optional)" : "Recharge Note / Reference (Optional)"}
+                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
+                  {rechargeAction === "deduct" ? "Reason (optional)" : "Note (optional)"}
                 </label>
                 <input
                   type="text"
@@ -1008,8 +1011,8 @@ export default function BillingPage() {
                     width: "100%",
                     padding: "9px 12px",
                     borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "13px",
+                    border: "1px solid var(--line-strong)",
+                    fontSize: "13.5px",
                   }}
                 />
               </div>
@@ -1020,7 +1023,7 @@ export default function BillingPage() {
                   type="button"
                   onClick={() => setIsRechargeModalOpen(false)}
                   className="btn-secondary"
-                  style={{ padding: "9px 16px", fontSize: "13px" }}
+                  style={{ padding: "9px 16px", fontSize: "13.5px" }}
                 >
                   Cancel
                 </button>
@@ -1030,18 +1033,18 @@ export default function BillingPage() {
                   className="btn-primary"
                   style={{
                     padding: "9px 20px",
-                    fontSize: "13px",
+                    fontSize: "13.5px",
                     fontWeight: 700,
                     background: rechargeAction === "deduct"
-                      ? "linear-gradient(135deg, #e11d48 0%, #be123c 100%)"
-                      : "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
+                      ? "var(--red)"
+                      : "var(--royal)",
                   }}
                 >
                   {submittingRecharge
                     ? "Processing..."
                     : rechargeAction === "deduct"
-                    ? "Confirm & Deduct Funds"
-                    : "Confirm & Add Funds"}
+                    ? "Deduct money"
+                    : "Add money"}
                 </button>
               </div>
             </form>

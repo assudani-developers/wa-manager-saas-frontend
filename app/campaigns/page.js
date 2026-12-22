@@ -177,7 +177,7 @@ export default function CampaignsPage() {
   }, [selectedClientId, throttledSync]);
 
   const handleDelete = async (id) => {
-    if (!confirm("Are you sure you want to delete this campaign?")) return;
+    if (!confirm("Delete this campaign and its report? Chats with these customers stay.")) return;
     try {
       await deleteCampaign(id);
       setCampaigns(campaigns.filter((c) => c.id !== id));
@@ -203,35 +203,9 @@ export default function CampaignsPage() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 className="page-title" style={{ margin: 0 }}>Campaigns</h1>
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "3px 10px",
-                background: "#ecfdf5",
-                border: "1px solid #a7f3d0",
-                borderRadius: "20px",
-                fontSize: "11px",
-                fontWeight: 600,
-                color: "#047857",
-              }}
-            >
-              <span
-                style={{
-                  width: "7px",
-                  height: "7px",
-                  borderRadius: "50%",
-                  background: "#10b981",
-                  boxShadow: "0 0 8px #10b981",
-                  display: "inline-block",
-                }}
-              />
-              Live Sync Active
-            </div>
           </div>
-          <p style={{ color: "var(--text-secondary)", fontSize: "14px", marginTop: "4px" }}>
-            Manage broadcast campaigns with real-time delivery tracking.
+          <p style={{ color: "var(--text-secondary)", fontSize: "14.5px", marginTop: "4px" }}>
+            Who got your message, who read it, and what is still to send.
           </p>
         </div>
 
@@ -244,31 +218,31 @@ export default function CampaignsPage() {
                 alignItems: "center",
                 gap: "8px",
                 background: "#fff",
-                border: "1px solid #cbd5e1",
+                border: "1px solid var(--line-strong)",
                 borderRadius: "8px",
                 padding: "6px 12px",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                boxShadow: "var(--shadow-sm)",
               }}
             >
-              <Filter size={15} color="#64748b" />
-              <span style={{ fontSize: "12px", fontWeight: 600, color: "#64748b" }}>Client:</span>
+              <Filter size={15} color="var(--ink-3)" />
+              <span style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--ink-3)" }}>Client:</span>
               <select
                 value={selectedClientId}
                 onChange={(e) => setSelectedClientId(e.target.value)}
                 style={{
                   border: "none",
                   outline: "none",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                   fontWeight: 600,
-                  color: "#0f172a",
+                  color: "var(--ink)",
                   background: "transparent",
                   cursor: "pointer",
                 }}
               >
-                <option value="all">🏢 All Clients (Global Overview)</option>
+                <option value="all">All clients</option>
                 {adminClients.map((client) => (
                   <option key={client.id} value={client.id}>
-                    👤 {client.username}
+                    {client.username}
                   </option>
                 ))}
               </select>
@@ -277,7 +251,7 @@ export default function CampaignsPage() {
 
           <Link href="/campaigns/new" className="btn-primary">
             <Plus size={18} />
-            New Campaign
+            New campaign
           </Link>
         </div>
       </div>
@@ -287,17 +261,17 @@ export default function CampaignsPage() {
           style={{
             marginBottom: "16px",
             padding: "8px 14px",
-            background: "#eff6ff",
-            border: "1px solid #bfdbfe",
+            background: "var(--royal-soft)",
+            border: "1px solid var(--royal-line)",
             borderRadius: "8px",
             display: "flex",
             alignItems: "center",
             gap: "8px",
-            fontSize: "13px",
-            color: "#1e40af",
+            fontSize: "13.5px",
+            color: "var(--royal)",
           }}
         >
-          <Zap size={15} color="#3b82f6" />
+          <Zap size={15} color="var(--royal)" />
           <span>{liveEvent}</span>
         </div>
       )}
@@ -342,16 +316,16 @@ export default function CampaignsPage() {
                 marginBottom: "8px",
               }}
             >
-              No campaigns found
+              No campaigns yet
             </h2>
-            <p style={{ fontSize: "14px", maxWidth: "400px", lineHeight: 1.6 }}>
+            <p style={{ fontSize: "14.5px", maxWidth: "400px", lineHeight: 1.6 }}>
               {selectedClientId !== "all"
                 ? "This client has not created any broadcast campaigns yet."
-                : "Create your first campaign by uploading an Excel file with phone numbers and selecting a message template."}
+                : "Pick an approved template and a contact list to send your first one."}
             </p>
             <Link href="/campaigns/new" className="btn-primary" style={{ marginTop: "24px" }}>
               <Plus size={18} />
-              Create Campaign
+              Create campaign
             </Link>
           </div>
         ) : (
@@ -368,16 +342,16 @@ export default function CampaignsPage() {
                     {isMasterAdmin && (
                       <span
                         style={{
-                          fontSize: "11px",
+                          fontSize: "12px",
                           padding: "2px 8px",
                           borderRadius: "10px",
-                          background: "rgba(59, 130, 246, 0.12)",
-                          color: "#2563eb",
+                          background: "var(--royal-soft)",
+                          color: "var(--royal)",
                           fontWeight: 700,
                           width: "fit-content",
                         }}
                       >
-                        👤 Client: {campaign.client_username || "Direct Admin"}
+                        {campaign.client_username || "Master admin"}
                       </span>
                     )}
                   </div>
@@ -385,58 +359,55 @@ export default function CampaignsPage() {
                     {(campaign.status === "in_progress" || campaign.is_running) && (
                       <span
                         style={{
-                          fontSize: "11px",
+                          fontSize: "12px",
                           padding: "3px 8px",
                           borderRadius: "10px",
-                          background: "rgba(16, 185, 129, 0.12)",
-                          color: "#059669",
+                          background: "var(--green-soft)",
+                          color: "var(--green)",
                           fontWeight: 700,
-                          border: "1px solid rgba(16, 185, 129, 0.25)",
+                          border: "1px solid var(--green-line)",
                           display: "inline-flex",
                           alignItems: "center",
                           gap: "5px",
                           whiteSpace: "nowrap",
                         }}
                       >
-                        <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", boxShadow: "0 0 6px #10b981" }} />
-                        Live Sending
+                        <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "var(--green)", boxShadow: "none" }} />
+                        Sending
                       </span>
                     )}
                     {campaign.status === "paused" && (
                       <span
                         style={{
-                          fontSize: "11px",
+                          fontSize: "12px",
                           padding: "3px 8px",
                           borderRadius: "10px",
-                          background: "rgba(245, 158, 11, 0.12)",
-                          color: "#d97706",
+                          background: "var(--gold-soft)",
+                          color: "var(--gold)",
                           fontWeight: 700,
-                          border: "1px solid rgba(245, 158, 11, 0.25)",
+                          border: "1px solid var(--gold-line)",
                           whiteSpace: "nowrap",
                         }}
                       >
-                        ⏸️ Paused
+                        Paused
                       </span>
                     )}
                     {campaign.status === "scheduled" && (
                       <span
                         style={{
-                          fontSize: "11px",
+                          fontSize: "12px",
                           padding: "2px 8px",
                           borderRadius: "10px",
-                          background: "rgba(124, 58, 237, 0.12)",
-                          color: "#7c3aed",
+                          background: "var(--plum-soft)",
+                          color: "var(--plum)",
                           fontWeight: 700,
-                          border: "1px solid rgba(124, 58, 237, 0.25)",
+                          border: "1px solid var(--plum-line)",
                           whiteSpace: "nowrap",
                         }}
                       >
-                        📅 Scheduled
+                        Scheduled
                       </span>
                     )}
-                    <div className="ui-card-badge" style={{ whiteSpace: "nowrap" }}>
-                      {campaign.created_at ? format(new Date(campaign.created_at), "MMM d, yyyy") : ""}
-                    </div>
                     <button
                       onClick={() => handleDelete(campaign.id)}
                       style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
@@ -449,7 +420,10 @@ export default function CampaignsPage() {
 
                 <div className="ui-card-subtitle" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <Megaphone size={16} />
-                  Template: <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{campaign.template_name}</span>
+                  <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{campaign.template_name}</span>
+                  <span style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
+                    {campaign.created_at ? format(new Date(campaign.created_at), "d MMM yyyy") : ""}
+                  </span>
                 </div>
 
                 {campaign.status === "scheduled" && campaign.scheduled_at && (
@@ -457,18 +431,18 @@ export default function CampaignsPage() {
                     style={{
                       marginTop: "8px",
                       padding: "6px 10px",
-                      background: "rgba(124, 58, 237, 0.08)",
+                      background: "var(--plum-soft)",
                       borderRadius: "8px",
-                      fontSize: "12px",
-                      color: "#7c3aed",
+                      fontSize: "12.5px",
+                      color: "var(--plum)",
                       fontWeight: 600,
                       display: "flex",
                       alignItems: "center",
                       gap: "6px",
                     }}
                   >
-                    <span>⏰ Auto-dispatch at:</span>
-                    <span>{format(new Date(campaign.scheduled_at), "MMM d, yyyy 'at' h:mm a")}</span>
+                    <span>Goes out on</span>
+                    <span>{format(new Date(campaign.scheduled_at), "d MMM yyyy, h:mm a")}</span>
                   </div>
                 )}
 
@@ -478,7 +452,7 @@ export default function CampaignsPage() {
                     <div className="campaign-stat-label">Sent</div>
                   </div>
                   <div className="campaign-stat">
-                    <div className="campaign-stat-value">{campaign.total_delivered || 0}</div>
+                    <div className="campaign-stat-value">{Number(campaign.total_delivered || 0) + Number(campaign.total_read || 0)}</div>
                     <div className="campaign-stat-label delivered">Delivered</div>
                   </div>
                   <div className="campaign-stat">
@@ -508,12 +482,12 @@ export default function CampaignsPage() {
                     style={{
                       color: "var(--accent)",
                       fontWeight: 600,
-                      fontSize: "13px",
+                      fontSize: "13.5px",
                       textDecoration: "none",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    View Details →
+                    View report
                   </Link>
 
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -529,11 +503,11 @@ export default function CampaignsPage() {
                         title="Pause this campaign"
                         style={{
                           padding: "5px 12px",
-                          background: "rgba(245, 158, 11, 0.12)",
-                          color: "#d97706",
-                          border: "1px solid rgba(245, 158, 11, 0.3)",
+                          background: "var(--gold-soft)",
+                          color: "var(--gold)",
+                          border: "1px solid var(--gold-line)",
                           borderRadius: "6px",
-                          fontSize: "12px",
+                          fontSize: "12.5px",
                           fontWeight: 600,
                           cursor: "pointer",
                           display: "inline-flex",
@@ -562,7 +536,7 @@ export default function CampaignsPage() {
                           style={{
                             width: "64px",
                             padding: "4px 6px",
-                            fontSize: "12px",
+                            fontSize: "12.5px",
                             borderRadius: "6px",
                             border: "1px solid var(--border-color)",
                             background: "var(--bg-primary)",
@@ -579,18 +553,18 @@ export default function CampaignsPage() {
                           title="Resume sending to remaining unsent & retryable failed contacts"
                           style={{
                             padding: "5px 12px",
-                            background: "#2563eb",
+                            background: "var(--royal)",
                             color: "#ffffff",
                             border: "none",
                             borderRadius: "6px",
-                            fontSize: "12px",
+                            fontSize: "12.5px",
                             fontWeight: 600,
                             cursor: "pointer",
                             display: "inline-flex",
                             alignItems: "center",
                             gap: "5px",
                             whiteSpace: "nowrap",
-                            boxShadow: "0 2px 6px rgba(37,99,235,0.25)",
+                            boxShadow: "var(--shadow-sm)",
                           }}
                         >
                           <Play size={12} fill="#ffffff" />
@@ -608,10 +582,10 @@ export default function CampaignsPage() {
                         href={`/campaigns/${campaign.id}`}
                         style={{
                           padding: "5px 10px",
-                          background: "rgba(239, 68, 68, 0.1)",
-                          color: "#ef4444",
+                          background: "var(--red-soft)",
+                          color: "var(--red)",
                           borderRadius: "6px",
-                          fontSize: "12px",
+                          fontSize: "12.5px",
                           fontWeight: 600,
                           textDecoration: "none",
                           display: "inline-flex",

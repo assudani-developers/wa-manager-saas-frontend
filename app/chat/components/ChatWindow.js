@@ -112,7 +112,7 @@ export default function ChatWindow({
             alignItems: "center",
             justifyContent: "center",
             color: "var(--text-secondary)",
-            fontSize: "14px",
+            fontSize: "14.5px",
           }}
         >
           No messages yet
@@ -213,7 +213,7 @@ export default function ChatWindow({
                   style={{
                     marginLeft: "8px",
                     color: "var(--accent)",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                   }}
                 >
                   ● Window open
@@ -224,7 +224,7 @@ export default function ChatWindow({
                   style={{
                     marginLeft: "8px",
                     color: "var(--warning-text)",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                   }}
                 >
                   ● Window closed
@@ -260,19 +260,19 @@ export default function ChatWindow({
             <div
               style={{
                 padding: "8px 16px",
-                background: isAssignedToClient ? "rgba(59, 130, 246, 0.05)" : "rgba(245, 158, 11, 0.08)",
-                borderBottom: "1px solid var(--border-color, #e2e8f0)",
+                background: isAssignedToClient ? "var(--royal-soft)" : "var(--gold-soft)",
+                borderBottom: "1px solid var(--border-color, var(--line))",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                fontSize: "12px",
+                fontSize: "12.5px",
                 flexWrap: "wrap",
                 gap: "8px",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontWeight: "600", color: isAssignedToClient ? "#2563eb" : "#d97706" }}>
-                  {isAssignedToClient ? "👤 Client Workspace:" : "📥 Direct Inbound (Unassigned):"}
+                <span style={{ fontWeight: "600", color: isAssignedToClient ? "var(--royal)" : "var(--gold)" }}>
+                  {isAssignedToClient ? "Client Workspace:" : "Direct Inbound (Unassigned):"}
                 </span>
                 <span style={{ color: "var(--text-secondary)" }}>
                   {isAssignedToClient ? contact.client_owner_name : "Direct message from unprompted customer"}
@@ -280,7 +280,7 @@ export default function ChatWindow({
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <label style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: "500" }}>Assign to Client:</label>
+                <label style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: "500" }}>Assign to Client:</label>
                 <select
                   value={isAssignedToClient ? contact.user_id : ""}
                   onChange={async (e) => {
@@ -295,9 +295,9 @@ export default function ChatWindow({
                   disabled={assigning}
                   style={{
                     padding: "4px 8px",
-                    fontSize: "11px",
+                    fontSize: "12px",
                     borderRadius: "6px",
-                    border: "1px solid var(--border-color, #cbd5e1)",
+                    border: "1px solid var(--border-color, var(--line-strong))",
                     background: "#fff",
                     cursor: "pointer",
                     fontWeight: "500",

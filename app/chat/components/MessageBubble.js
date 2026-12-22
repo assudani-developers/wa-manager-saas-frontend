@@ -91,7 +91,7 @@ export default function MessageBubble({ message, templates, onImageClick, onDele
       return (
         <a href={mediaSrc} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "12px", background: "rgba(0,0,0,0.05)", borderRadius: "8px", textDecoration: "none", color: "var(--text-primary)", marginBottom: "8px" }}>
           <FileText size={24} color="var(--accent)" />
-          <span style={{ fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "200px" }}>{fileName}</span>
+          <span style={{ fontSize: "14.5px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "200px" }}>{fileName}</span>
         </a>
       );
     }
@@ -144,7 +144,7 @@ export default function MessageBubble({ message, templates, onImageClick, onDele
             />
           ) : (
             <div style={{ background: "rgba(0,0,0,0.05)", borderRadius: "8px", padding: "12px", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100px" }}>
-              <ImageIcon size={32} color="#aaa" />
+              <ImageIcon size={32} color="var(--ink-3)" />
             </div>
           )
         )}
@@ -158,13 +158,13 @@ export default function MessageBubble({ message, templates, onImageClick, onDele
             />
           ) : (
             <div style={{ background: "rgba(0,0,0,0.05)", borderRadius: "8px", padding: "12px", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100px" }}>
-              <PlaySquare size={32} color="#aaa" />
+              <PlaySquare size={32} color="var(--ink-3)" />
             </div>
           )
         )}
         {header && header.format === "DOCUMENT" && (
           <div style={{ background: "rgba(0,0,0,0.05)", borderRadius: "8px", padding: "12px", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "60px" }}>
-            <File size={32} color="#aaa" />
+            <File size={32} color="var(--ink-3)" />
           </div>
         )}
         {header && header.format === "TEXT" && (
@@ -178,7 +178,7 @@ export default function MessageBubble({ message, templates, onImageClick, onDele
         )}
         
         {footer && (
-          <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
+          <div style={{ fontSize: "12.5px", color: "var(--text-muted)", marginTop: "4px" }}>
             {footer.text}
           </div>
         )}
@@ -190,7 +190,7 @@ export default function MessageBubble({ message, templates, onImageClick, onDele
     if (message.message_body === '[unsupported]' && !message.media_url) {
       return (
         <div className="message-text" style={{ color: "var(--warning-text)", display: "flex", alignItems: "center", gap: "6px", fontStyle: "italic" }}>
-          <span role="img" aria-label="warning">⚠️</span> Unsupported message type
+          <span role="img" aria-label="warning"></span> Unsupported message type
         </div>
       );
     }
@@ -204,8 +204,8 @@ export default function MessageBubble({ message, templates, onImageClick, onDele
     
     if (message.message_body === '[button]') {
       return (
-        <div className="message-text" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "rgba(0, 34, 119, 0.08)", padding: "4px 10px", borderRadius: "12px", color: "#002277", fontWeight: 600 }}>
-          <span>🔘 Thank You</span>
+        <div className="message-text" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "var(--royal-soft)", padding: "4px 10px", borderRadius: "12px", color: "var(--royal)", fontWeight: 600 }}>
+          <span>Thank You</span>
         </div>
       );
     }

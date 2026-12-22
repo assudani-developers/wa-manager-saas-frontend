@@ -1,6 +1,6 @@
-# Assudani WA Automations Frontend
+# Assudani Connect Frontend
 
-This is the web-based user interface for Assudani WA Automations, built with Next.js and React.
+This is the web-based user interface for Assudani Connect, built with Next.js and React.
 Designed and Developed by Assudani Group & piyushassudani.in.
 
 ## Features

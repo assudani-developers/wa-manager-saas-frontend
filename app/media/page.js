@@ -127,7 +127,7 @@ export default function MediaLibraryPage() {
             >
               No media found
             </h2>
-            <p style={{ fontSize: "14px", maxWidth: "400px", lineHeight: 1.6 }}>
+            <p style={{ fontSize: "14.5px", maxWidth: "400px", lineHeight: 1.6 }}>
               Upload an image or video to get started.
             </p>
           </div>
@@ -141,7 +141,7 @@ export default function MediaLibraryPage() {
                   ) : imageErrors[item.id] ? (
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", color: "var(--text-muted)" }}>
                       <ImageIcon size={32} style={{ opacity: 0.5 }} />
-                      <span style={{ fontSize: "11px", fontWeight: "500" }}>Image not found</span>
+                      <span style={{ fontSize: "12px", fontWeight: "500" }}>Image not found</span>
                     </div>
                   ) : (
                     <img 
@@ -153,10 +153,10 @@ export default function MediaLibraryPage() {
                   )}
                 </div>
                 <div style={{ padding: "12px" }}>
-                  <p style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={item.original_name}>
+                  <p style={{ fontSize: "14.5px", fontWeight: "600", color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={item.original_name}>
                     {item.original_name}
                   </p>
-                  <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                  <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginTop: "4px" }}>
                     {item.resource_type}
                   </p>
                 </div>

@@ -19,7 +19,6 @@ import {
   ShieldCheck,
   Smartphone,
   ExternalLink,
-  Sliders,
   Cpu,
   Users,
   UserPlus,
@@ -27,14 +26,14 @@ import {
 } from "lucide-react";
 import api, {
   getAccountHealth,
-  getChannelConfig,
-  saveChannelConfig,
-  testMetaCredentials,
   getTeamMembers,
   createTeamMember,
   deleteTeamMember,
 } from "../lib/api";
 import { useToast } from "../components/ToastProvider";
+import { getSocket } from "../lib/socket";
+import { getUser } from "../lib/session";
+import brand from "../lib/brand";
 
 const getTierDescription = (tier) => {
   const tierDescriptions = {
@@ -51,15 +50,44 @@ const getTierDescription = (tier) => {
 const getQualityStyle = (quality) => {
   switch (quality?.toUpperCase()) {
     case "GREEN":
-      return { color: "#15803d", background: "#dcfce7", border: "#86efac", Icon: CheckCircle2, label: "High Quality (Good)" };
+      return { color: "var(--green)", background: "var(--green-soft)", border: "var(--green-line)", Icon: CheckCircle2, label: "High Quality (Good)" };
     case "YELLOW":
-      return { color: "#a16207", background: "#fef9c3", border: "#fde047", Icon: AlertTriangle, label: "Medium Quality (Warning)" };
+      return { color: "var(--gold)", background: "var(--gold-soft)", border: "var(--gold-line)", Icon: AlertTriangle, label: "Medium Quality (Warning)" };
     case "RED":
-      return { color: "#b91c1c", background: "#fee2e2", border: "#fca5a5", Icon: ShieldAlert, label: "Low Quality (Critical)" };
+      return { color: "var(--red)", background: "var(--red-soft)", border: "var(--red-line)", Icon: ShieldAlert, label: "Low Quality (Critical)" };
     default:
       return { color: "var(--text-secondary)", background: "var(--bg-tertiary)", border: "var(--border-color)", Icon: Activity, label: quality || "Active" };
   }
 };
+
+function SystemFacts() {
+  const [server, setServer] = useState("Checking...");
+  const [live, setLive] = useState(false);
+
+  useEffect(() => {
+    api.get("/api/health").then(() => setServer("Working")).catch(() => setServer("Not reachable"));
+    const socket = getSocket();
+    const update = () => setLive(socket.connected);
+    update();
+    socket.on("connect", update);
+    socket.on("disconnect", update);
+    return () => {
+      socket.off("connect", update);
+      socket.off("disconnect", update);
+    };
+  }, []);
+
+  return (
+    <div>
+      {[["Product", brand.name], ["Server", server], ["Live updates", live ? "Connected" : "Not connected"], ["WhatsApp Cloud API", "v21.0"]].map(([label, value]) => (
+        <div className="fact-row" key={label}>
+          <span>{label}</span>
+          <b style={{ fontSize: "15px" }}>{value}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { showSuccess, showError } = useToast();
@@ -86,7 +114,7 @@ export default function SettingsPage() {
 
   const [copiedKey, setCopiedKey] = useState(null);
 
-  // Team Members & Sub-Logins State
+  // Team State
   const [teamMembers, setTeamMembers] = useState([]);
   const [teamLoading, setTeamLoading] = useState(false);
   const [newTeamUsername, setNewTeamUsername] = useState("");
@@ -177,69 +205,6 @@ export default function SettingsPage() {
     };
   }, []);
 
-  const handleTestPersonalMeta = async () => {
-    if (!personalPhoneId.trim() || !personalToken.trim()) {
-      showError("Please enter both Phone Number ID and Access Token to test.");
-      return;
-    }
-
-    setTestingChannel(true);
-    setChannelTestResult(null);
-
-    try {
-      const res = await testMetaCredentials({
-        phone_number_id: personalPhoneId.trim(),
-        access_token: personalToken.trim(),
-      });
-
-      if (res.data?.success) {
-        setChannelTestResult({
-          success: true,
-          message: `Verified: ${res.data.data?.verified_name || "Active"} (${res.data.data?.display_phone_number || "Meta OK"})`,
-        });
-        showSuccess("Personal Meta credentials verified successfully!");
-      } else {
-        setChannelTestResult({
-          success: false,
-          message: res.data?.error || "Verification failed.",
-        });
-        showError(res.data?.error || "Verification failed.");
-      }
-    } catch (err) {
-      const msg = err.response?.data?.error || err.message;
-      setChannelTestResult({ success: false, message: msg });
-      showError(`Meta validation error: ${msg}`);
-    } finally {
-      setTestingChannel(false);
-    }
-  };
-
-  const handleSaveChannel = async () => {
-    setSavingChannel(true);
-    try {
-      const payload = {
-        mode: channelMode,
-        meta_phone_number_id: personalPhoneId.trim() || null,
-        meta_waba_id: personalWabaId.trim() || null,
-      };
-
-      if (personalToken.trim()) {
-        payload.meta_access_token = personalToken.trim();
-      }
-
-      const res = await saveChannelConfig(payload);
-      showSuccess(res.data?.message || "WhatsApp channel updated successfully!");
-
-      const refreshed = await getChannelConfig();
-      setChannelData(refreshed.data);
-      setChannelMode(refreshed.data.active_mode || "company");
-    } catch (err) {
-      showError(err.response?.data?.error || "Failed to update channel.");
-    } finally {
-      setSavingChannel(false);
-    }
-  };
-
   const refreshMetaHealth = async () => {
     setHealthLoading(true);
     setHealthError("");
@@ -293,41 +258,44 @@ export default function SettingsPage() {
 
   const visibleTabs = isClientView
     ? [
-        { id: "credentials", label: "Account Credentials", icon: UserCog },
-        { id: "team", label: "Team Members & Sub-Logins", icon: Users },
+        { id: "credentials", label: "Username and password", icon: UserCog },
+        // Only the workspace owner can manage team logins
+        ...(getUser()?.parent_client_id ? [] : [{ id: "team", label: "Team", icon: Users }]),
       ]
     : [
-        { id: "account", label: "Meta Cloud Account", icon: Smartphone },
-        { id: "credentials", label: "Admin Credentials", icon: UserCog },
-        { id: "webhook", label: "Webhook & API Endpoints", icon: Webhook },
-        { id: "system", label: "System Information", icon: Cpu },
+        { id: "account", label: "WhatsApp number", icon: Smartphone },
+        { id: "credentials", label: "Username and password", icon: UserCog },
+        { id: "webhook", label: "Webhook", icon: Webhook },
+        { id: "system", label: "System", icon: Cpu },
       ];
 
   return (
     <div className="page-container" style={{ paddingBottom: "40px" }}>
       <div className="page-header" style={{ marginBottom: "20px" }}>
         <div>
-          <h1 className="page-title">Settings &amp; Configuration</h1>
-          <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "4px 0 0" }}>
+          <h1 className="page-title">Settings</h1>
+          <p style={{ fontSize: "14px", color: "var(--text-muted)", margin: "4px 0 0" }}>
             {isClientView
-              ? `Manage workspace credentials and team sub-logins for ${activeClientName || "your account"}`
-              : "Manage your Meta WhatsApp Cloud API status, admin credentials, and webhook endpoints"}
+              ? `Login and team for ${activeClientName || "your account"}`
+              : "Your WhatsApp number, login and webhook."}
           </p>
         </div>
       </div>
 
       {/* Modern Segmented Navigation Tabs */}
       <div
+        className="settings-tabs"
         style={{
           display: "flex",
           flexWrap: "wrap",
-          background: "#f1f5f9",
+          background: "var(--sunken)",
           padding: "6px",
           borderRadius: "14px",
-          border: "1px solid #e2e8f0",
+          border: "1px solid var(--line)",
           gap: "8px",
-          marginBottom: "24px",
-          maxWidth: "100%",
+          margin: "0 32px 24px",
+          width: "fit-content",
+          maxWidth: "calc(100% - 64px)",
         }}
       >
         {visibleTabs.map((tab) => {
@@ -344,10 +312,10 @@ export default function SettingsPage() {
                 gap: "8px",
                 padding: "9px 18px",
                 borderRadius: "10px",
-                fontSize: "13.5px",
+                fontSize: "14px",
                 fontWeight: isActive ? "600" : "500",
                 background: isActive ? "#ffffff" : "transparent",
-                color: isActive ? "var(--accent)" : "#64748b",
+                color: isActive ? "var(--accent)" : "var(--ink-3)",
                 border: isActive ? "1px solid rgba(0, 0, 0, 0.08)" : "1px solid transparent",
                 boxShadow: isActive ? "0 2px 6px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04)" : "none",
                 cursor: "pointer",
@@ -377,7 +345,7 @@ export default function SettingsPage() {
                   <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
                     WhatsApp Cloud Account Status
                   </h2>
-                  <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "2px 0 0" }}>
+                  <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "2px 0 0" }}>
                     Live status and tier limits reported by Meta Business API
                   </p>
                 </div>
@@ -387,7 +355,7 @@ export default function SettingsPage() {
                 onClick={refreshMetaHealth}
                 disabled={healthLoading}
                 className="btn-secondary"
-                style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", padding: "8px 14px" }}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", padding: "8px 14px" }}
               >
                 <RefreshCw size={14} className={healthLoading ? "animate-spin" : ""} />
                 <span>Refresh</span>
@@ -399,7 +367,7 @@ export default function SettingsPage() {
                 Checking Meta Cloud API status...
               </div>
             ) : healthError ? (
-              <div style={{ padding: "16px", borderRadius: "12px", background: "#fef2f2", border: "1px solid #fee2e2", color: "#991b1b", fontSize: "13.5px" }}>
+              <div style={{ padding: "16px", borderRadius: "12px", background: "var(--red-soft)", border: "1px solid var(--red-soft)", color: "var(--red)", fontSize: "14px" }}>
                 <div style={{ fontWeight: 600, marginBottom: "4px" }}>Notice</div>
                 <div>{healthError}</div>
               </div>
@@ -409,34 +377,34 @@ export default function SettingsPage() {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
                   {/* Quality Rating */}
                   <div style={{ padding: "16px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", borderRadius: "12px" }}>
-                    <div style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "8px" }}>
+                    <div style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "8px" }}>
                       Quality Rating
                     </div>
                     {(() => {
-                      const quality = metaHealth?.quality_rating || "GREEN";
+                      const quality = metaHealth?.quality_rating || "UNKNOWN";
                       const { color, background, border, Icon, label } = getQualityStyle(quality);
                       return (
-                        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "6px 12px", borderRadius: "999px", background, color, border: `1px solid ${border}`, fontWeight: "600", fontSize: "13px" }}>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "6px 12px", borderRadius: "999px", background, color, border: `1px solid ${border}`, fontWeight: "600", fontSize: "13.5px" }}>
                           <Icon size={16} />
                           <span>{label}</span>
                         </div>
                       );
                     })()}
-                    <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "10px 0 0", lineHeight: "1.4" }}>
+                    <p style={{ fontSize: "12.5px", color: "var(--text-muted)", margin: "10px 0 0", lineHeight: "1.4" }}>
                       Indicates whether your sent messages are received favorably by customers.
                     </p>
                   </div>
 
                   {/* Messaging Tier */}
                   <div style={{ padding: "16px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", borderRadius: "12px" }}>
-                    <div style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "8px" }}>
+                    <div style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "8px" }}>
                       Messaging Tier Limit
                     </div>
                     <div style={{ fontSize: "20px", fontWeight: "700", color: "var(--text-primary)" }}>
-                      {metaHealth?.messaging_limit_tier?.replace(/^TIER_/, "") || "1,000"} <span style={{ fontSize: "13px", fontWeight: "500", color: "var(--text-muted)" }}>conversations/24h</span>
+                      {metaHealth?.messaging_limit_tier?.replace(/^TIER_/, "") || "Not reported"} <span style={{ fontSize: "13.5px", fontWeight: "500", color: "var(--text-muted)" }}>conversations/24h</span>
                     </div>
-                    <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "10px 0 0", lineHeight: "1.4" }}>
-                      {getTierDescription(metaHealth?.messaging_limit_tier || "TIER_1K")}
+                    <p style={{ fontSize: "12.5px", color: "var(--text-muted)", margin: "10px 0 0", lineHeight: "1.4" }}>
+                      {metaHealth?.messaging_limit_tier ? getTierDescription(metaHealth.messaging_limit_tier) : "Meta has not shared a limit for this number."}
                     </p>
                   </div>
                 </div>
@@ -444,262 +412,28 @@ export default function SettingsPage() {
                 {/* Account Details Row */}
                 <div style={{ padding: "16px", background: "var(--bg-primary)", border: "1px solid var(--border-color)", borderRadius: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border-color)", paddingBottom: "10px" }}>
-                    <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>Verified Business Name</span>
-                    <span style={{ fontSize: "13.5px", fontWeight: "600", color: "var(--text-primary)" }}>
-                      {metaHealth?.verified_name || "Assudani WA Automations"}
+                    <span style={{ fontSize: "13.5px", color: "var(--text-muted)" }}>Verified Business Name</span>
+                    <span style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-primary)" }}>
+                      {metaHealth?.verified_name || "Not verified yet"}
                     </span>
                   </div>
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border-color)", paddingBottom: "10px" }}>
-                    <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>WhatsApp Phone Number</span>
-                    <span style={{ fontSize: "13.5px", fontWeight: "600", color: "var(--accent)" }}>
-                      {metaHealth?.display_phone_number || "Meta Connected"}
+                    <span style={{ fontSize: "13.5px", color: "var(--text-muted)" }}>WhatsApp Phone Number</span>
+                    <span style={{ fontSize: "14px", fontWeight: "600", color: "var(--accent)" }}>
+                      {metaHealth?.display_phone_number || "Not available"}
                     </span>
                   </div>
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>Meta Cloud API Version</span>
-                    <span style={{ fontSize: "12.5px", fontWeight: "500", padding: "2px 8px", background: "var(--bg-tertiary)", borderRadius: "6px" }}>
-                      v21.0 (Latest Enterprise)
+                    <span style={{ fontSize: "13.5px", color: "var(--text-muted)" }}>Meta Cloud API Version</span>
+                    <span style={{ fontSize: "13px", fontWeight: "500", padding: "2px 8px", background: "var(--bg-tertiary)", borderRadius: "6px" }}>
+                      v21.0
                     </span>
                   </div>
                 </div>
               </div>
             )}
-          </section>
-        )}
-
-        {/* Sender Channel Tab Removed for Clients */}
-        {false && activeTab === "channel" && (
-          <section className="ui-card animate-fade-in" style={{ transform: "none" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "22px" }}>
-              <div style={{ width: "42px", height: "42px", borderRadius: "12px", background: "rgba(37, 99, 235, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#2563eb" }}>
-                <Sliders size={22} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
-                  WhatsApp Sending Channel
-                </h2>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "2px 0 0" }}>
-                  Select whether to send messages via the central Company Number or your own Personal Meta Cloud API
-                </p>
-              </div>
-            </div>
-
-            {/* Mode Selection Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "24px" }}>
-              {/* Option 1: Company Number */}
-              <div
-                onClick={() => setChannelMode("company")}
-                style={{
-                  padding: "18px",
-                  borderRadius: "12px",
-                  border: `2px solid ${channelMode === "company" ? "#2563eb" : "var(--border-color)"}`,
-                  background: channelMode === "company" ? "rgba(37, 99, 235, 0.04)" : "var(--bg-secondary)",
-                  cursor: "pointer",
-                  transition: "all 0.15s ease",
-                  position: "relative",
-                }}
-              >
-                {channelMode === "company" && (
-                  <div style={{ position: "absolute", top: "12px", right: "12px", color: "#2563eb" }}>
-                    <CheckCircle2 size={18} />
-                  </div>
-                )}
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
-                  <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: "rgba(5, 150, 105, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669" }}>
-                    <Smartphone size={18} />
-                  </div>
-                  <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
-                    Company WhatsApp Number
-                  </h3>
-                </div>
-                <p style={{ margin: "4px 0 12px", fontSize: "12.5px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-                  {channelData?.company?.phone_number
-                    ? `Use the central verified platform number (${channelData.company.phone_number}). Fully managed, zero setup required.`
-                    : "Use the central verified platform WhatsApp channel. Fully managed, zero setup required."}
-                </p>
-                <div style={{ display: "inline-block", padding: "3px 8px", borderRadius: "6px", background: "rgba(5, 150, 105, 0.1)", color: "#059669", fontSize: "11px", fontWeight: 600 }}>
-                  {channelData?.company?.phone_number ? `Verified: ${channelData.company.phone_number}` : "Active Platform Shared Channel"}
-                </div>
-              </div>
-
-              {/* Option 2: Personal Meta API */}
-              <div
-                onClick={() => setChannelMode("personal")}
-                style={{
-                  padding: "18px",
-                  borderRadius: "12px",
-                  border: `2px solid ${channelMode === "personal" ? "#7c3aed" : "var(--border-color)"}`,
-                  background: channelMode === "personal" ? "rgba(124, 58, 237, 0.04)" : "var(--bg-secondary)",
-                  cursor: "pointer",
-                  transition: "all 0.15s ease",
-                  position: "relative",
-                }}
-              >
-                {channelMode === "personal" && (
-                  <div style={{ position: "absolute", top: "12px", right: "12px", color: "#7c3aed" }}>
-                    <CheckCircle2 size={18} />
-                  </div>
-                )}
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
-                  <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: "rgba(124, 58, 237, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#7c3aed" }}>
-                    <Cpu size={18} />
-                  </div>
-                  <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
-                    Personal Meta Cloud API
-                  </h3>
-                </div>
-                <p style={{ margin: "4px 0 12px", fontSize: "12.5px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-                  Connect your own WhatsApp Business Cloud account credentials to send from your branded number.
-                </p>
-                <div style={{ display: "inline-block", padding: "3px 8px", borderRadius: "6px", background: "rgba(124, 58, 237, 0.1)", color: "#7c3aed", fontSize: "11px", fontWeight: 600 }}>
-                  Bring Your Own Meta API Key
-                </div>
-              </div>
-            </div>
-
-            {/* Personal Mode Configuration Fields */}
-            {channelMode === "personal" && (
-              <div style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-color)", borderRadius: "12px", padding: "20px", marginBottom: "20px" }}>
-                <h4 style={{ margin: "0 0 16px", fontSize: "14px", fontWeight: 700, color: "var(--text-primary)" }}>
-                  Personal Meta Cloud Credentials
-                </h4>
-
-                <div style={{ marginBottom: "14px" }}>
-                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, marginBottom: "6px", color: "var(--text-primary)" }}>
-                    WhatsApp Phone Number ID
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1029384756102938"
-                    value={personalPhoneId}
-                    onChange={(e) => setPersonalPhoneId(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      background: "var(--bg-secondary)",
-                      border: "1px solid var(--border-color)",
-                      color: "var(--text-primary)",
-                      fontSize: "13.5px",
-                    }}
-                  />
-                </div>
-
-                <div style={{ marginBottom: "14px" }}>
-                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, marginBottom: "6px", color: "var(--text-primary)" }}>
-                    WhatsApp Business Account ID (WABA ID)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 9876543210987654"
-                    value={personalWabaId}
-                    onChange={(e) => setPersonalWabaId(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      background: "var(--bg-secondary)",
-                      border: "1px solid var(--border-color)",
-                      color: "var(--text-primary)",
-                      fontSize: "13.5px",
-                    }}
-                  />
-                </div>
-
-                <div style={{ marginBottom: "14px" }}>
-                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, marginBottom: "6px", color: "var(--text-primary)" }}>
-                    Permanent System User Access Token
-                  </label>
-                  <div style={{ position: "relative" }}>
-                    <input
-                      type={showPersonalToken ? "text" : "password"}
-                      placeholder="Paste your Meta System User Access Token (EAAV...)"
-                      value={personalToken}
-                      onChange={(e) => setPersonalToken(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "10px 40px 10px 12px",
-                        borderRadius: "8px",
-                        background: "var(--bg-secondary)",
-                        border: "1px solid var(--border-color)",
-                        color: "var(--text-primary)",
-                        fontSize: "13.5px",
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPersonalToken(!showPersonalToken)}
-                      style={{
-                        position: "absolute",
-                        right: "10px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        background: "none",
-                        border: "none",
-                        color: "var(--text-muted)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {showPersonalToken ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                  <button
-                    type="button"
-                    onClick={handleTestPersonalMeta}
-                    disabled={testingChannel}
-                    style={{
-                      padding: "8px 14px",
-                      borderRadius: "8px",
-                      background: "rgba(124, 58, 237, 0.15)",
-                      border: "1px solid rgba(124, 58, 237, 0.3)",
-                      color: "#7c3aed",
-                      cursor: "pointer",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                    }}
-                  >
-                    <RefreshCw size={14} className={testingChannel ? "spin-animation" : ""} />
-                    {testingChannel ? "Verifying with Meta..." : "Test Connection"}
-                  </button>
-
-                  {channelTestResult && (
-                    <div style={{ fontSize: "13px", color: channelTestResult.success ? "#059669" : "#dc2626", fontWeight: 600 }}>
-                      {channelTestResult.message}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Save Button */}
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                onClick={handleSaveChannel}
-                disabled={savingChannel}
-                style={{
-                  padding: "10px 24px",
-                  borderRadius: "8px",
-                  background: "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
-                  border: "none",
-                  color: "#ffffff",
-                  fontSize: "14px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  boxShadow: "0 2px 8px rgba(0, 34, 119, 0.25)",
-                }}
-              >
-                {savingChannel ? "Saving..." : "Save & Activate Channel"}
-              </button>
-            </div>
           </section>
         )}
 
@@ -709,14 +443,14 @@ export default function SettingsPage() {
         {activeTab === "team" && (
           <section className="ui-card animate-fade-in" style={{ transform: "none" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "22px" }}>
-              <div style={{ width: "42px", height: "42px", borderRadius: "12px", background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#10b981" }}>
+              <div style={{ width: "42px", height: "42px", borderRadius: "12px", background: "var(--green-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)" }}>
                 <Users size={22} />
               </div>
               <div>
                 <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
                   Team Members &amp; Sub-Logins
                 </h2>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "2px 0 0" }}>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "2px 0 0" }}>
                   Create separate login credentials for staff members to access this client workspace
                 </p>
               </div>
@@ -732,13 +466,13 @@ export default function SettingsPage() {
               <input type="text" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
               <input type="password" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
 
-              <h3 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 14px 0", display: "flex", alignItems: "center", gap: "8px" }}>
+              <h3 style={{ fontSize: "14.5px", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 14px 0", display: "flex", alignItems: "center", gap: "8px" }}>
                 <UserPlus size={16} color="var(--accent)" />
                 Add New Team Login
               </h3>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", alignItems: "flex-end" }}>
                 <div>
-                  <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "6px" }}>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "6px" }}>
                     Staff Username
                   </label>
                   <input
@@ -753,12 +487,12 @@ export default function SettingsPage() {
                     onChange={(e) => setNewTeamUsername(e.target.value)}
                     placeholder="e.g. staff_member"
                     className="form-input"
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid var(--border-color)", background: "var(--bg-primary)", color: "var(--text-primary)", fontSize: "13.5px" }}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid var(--border-color)", background: "var(--bg-primary)", color: "var(--text-primary)", fontSize: "14px" }}
                     required
                   />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "6px" }}>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "6px" }}>
                     Login Password
                   </label>
                   <div style={{ position: "relative" }}>
@@ -771,7 +505,7 @@ export default function SettingsPage() {
                       onChange={(e) => setNewTeamPassword(e.target.value)}
                       placeholder="Min 4 characters"
                       className="form-input"
-                      style={{ width: "100%", padding: "9px 36px 9px 12px", borderRadius: "8px", border: "1px solid var(--border-color)", background: "var(--bg-primary)", color: "var(--text-primary)", fontSize: "13.5px" }}
+                      style={{ width: "100%", padding: "9px 36px 9px 12px", borderRadius: "8px", border: "1px solid var(--border-color)", background: "var(--bg-primary)", color: "var(--text-primary)", fontSize: "14px" }}
                       required
                     />
                     <button
@@ -800,29 +534,29 @@ export default function SettingsPage() {
                     type="submit"
                     disabled={addingTeamMember}
                     className="btn-primary"
-                    style={{ width: "100%", padding: "10px 16px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: "13.5px", fontWeight: 600 }}
+                    style={{ width: "100%", padding: "10px 16px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: "14px", fontWeight: 600 }}
                   >
                     <UserPlus size={15} />
                     {addingTeamMember ? "Creating..." : "Create Login"}
                   </button>
                 </div>
               </div>
-              <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "10px 0 0", lineHeight: 1.4 }}>
-                💡 Team members log in with these credentials. They share your active WhatsApp sending channel, live chats, and campaign assets.
+              <p style={{ fontSize: "12.5px", color: "var(--text-muted)", margin: "10px 0 0", lineHeight: 1.4 }}>
+                Team members log in with these credentials. They share your active WhatsApp sending channel, live chats, and campaign assets.
               </p>
             </form>
 
             {/* List of active team logins */}
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                <h3 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
+                <h3 style={{ fontSize: "14.5px", fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
                   Active Team Logins ({teamMembers.length})
                 </h3>
                 <button
                   type="button"
                   onClick={loadTeam}
                   disabled={teamLoading}
-                  style={{ background: "none", border: "none", color: "var(--accent)", fontSize: "12px", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
+                  style={{ background: "none", border: "none", color: "var(--accent)", fontSize: "12.5px", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
                 >
                   <RefreshCw size={12} className={teamLoading ? "animate-spin" : ""} />
                   Refresh
@@ -830,16 +564,16 @@ export default function SettingsPage() {
               </div>
 
               {teamLoading && teamMembers.length === 0 ? (
-                <div style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+                <div style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)", fontSize: "13.5px" }}>
                   Loading team logins...
                 </div>
               ) : teamMembers.length === 0 ? (
                 <div style={{ padding: "32px", textAlign: "center", background: "var(--bg-secondary)", borderRadius: "12px", border: "1px dashed var(--border-color)" }}>
                   <Users size={32} color="var(--text-muted)" style={{ margin: "0 auto 8px", opacity: 0.5 }} />
-                  <p style={{ margin: "0 0 4px", fontSize: "13.5px", fontWeight: 600, color: "var(--text-primary)" }}>
+                  <p style={{ margin: "0 0 4px", fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
                     No Sub-Logins Yet
                   </p>
-                  <p style={{ margin: 0, fontSize: "12px", color: "var(--text-muted)" }}>
+                  <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-muted)" }}>
                     Add staff members using the form above to let multiple people work on this account.
                   </p>
                 </div>
@@ -859,14 +593,14 @@ export default function SettingsPage() {
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                        <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: "rgba(16, 185, 129, 0.12)", color: "#10b981", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "13px" }}>
+                        <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: "var(--green-soft)", color: "var(--green)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "13.5px" }}>
                           {m.username.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--text-primary)" }}>
+                          <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
                             {m.username}
                           </div>
-                          <div style={{ fontSize: "11px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "6px", marginTop: "3px", flexWrap: "wrap" }}>
+                          <div style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "6px", marginTop: "3px", flexWrap: "wrap" }}>
                             <span>Role: Staff Member</span>
                             <span>•</span>
                             <span style={{ fontWeight: 600 }}>Pass:</span>
@@ -911,16 +645,16 @@ export default function SettingsPage() {
                         onClick={() => handleDeleteTeamMember(m.id, m.username)}
                         title="Delete team login"
                         style={{
-                          background: "rgba(239, 68, 68, 0.08)",
-                          border: "1px solid rgba(239, 68, 68, 0.2)",
-                          color: "#ef4444",
+                          background: "var(--red-soft)",
+                          border: "1px solid var(--red-line)",
+                          color: "var(--red)",
                           borderRadius: "6px",
                           padding: "6px 10px",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
                           gap: "4px",
-                          fontSize: "12px",
+                          fontSize: "12.5px",
                         }}
                       >
                         <Trash2 size={13} />
@@ -940,14 +674,14 @@ export default function SettingsPage() {
         {activeTab === "credentials" && (
           <section className="ui-card animate-fade-in" style={{ transform: "none" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "22px" }}>
-              <div style={{ width: "42px", height: "42px", borderRadius: "12px", background: "rgba(15, 59, 168, 0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
+              <div style={{ width: "42px", height: "42px", borderRadius: "12px", background: "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
                 <UserCog size={22} />
               </div>
               <div>
                 <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
-                  {isClientView ? "Account Credentials" : "Admin Security & Login"}
+                  {isClientView ? "Username and password" : "Username and password"}
                 </h2>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "2px 0 0" }}>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "2px 0 0" }}>
                   {isClientView
                     ? "Update your login username and password"
                     : "Update your administrator login credentials"}
@@ -962,7 +696,7 @@ export default function SettingsPage() {
             )}
 
             {success && (
-              <div style={{ padding: "12px 16px", backgroundColor: "rgba(76, 175, 80, 0.1)", border: "1px solid var(--status-delivered)", borderRadius: "12px", color: "var(--status-delivered)", display: "flex", alignItems: "center", gap: "8px", marginBottom: "18px", fontSize: "13.5px", fontWeight: "500" }}>
+              <div style={{ padding: "12px 16px", backgroundColor: "rgba(76, 175, 80, 0.1)", border: "1px solid var(--status-delivered)", borderRadius: "12px", color: "var(--status-delivered)", display: "flex", alignItems: "center", gap: "8px", marginBottom: "18px", fontSize: "14px", fontWeight: "500" }}>
                 <CheckCircle2 size={18} />
                 <span>{success}</span>
               </div>
@@ -970,8 +704,8 @@ export default function SettingsPage() {
 
             <form onSubmit={handleUpdateProfile}>
               {/* 2-Column Side-by-Side Credentials Grid */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "18px", marginBottom: "22px" }}>
-                {/* Section 1: Current Verification */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "18px", marginBottom: "22px" }}>
+                {/* Section 1: Current login */}
                 <div
                   style={{
                     background: "var(--bg-tertiary)",
@@ -984,16 +718,16 @@ export default function SettingsPage() {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", paddingBottom: "8px", borderBottom: "1px solid var(--border-color)" }}>
-                    <div style={{ width: "24px", height: "24px", borderRadius: "6px", background: "rgba(15, 59, 168, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
+                    <div style={{ width: "24px", height: "24px", borderRadius: "6px", background: "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
                       <ShieldCheck size={14} />
                     </div>
-                    <h3 style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-primary)", textTransform: "uppercase", letterSpacing: "0.5px", margin: 0 }}>
-                      Current Verification
+                    <h3 style={{ fontSize: "12.5px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
+                      Current login
                     </h3>
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ fontSize: "12.5px", marginBottom: "6px" }}>Current Username / ID</label>
+                    <label className="form-label" style={{ fontSize: "13px", marginBottom: "6px" }}>Current username</label>
                     <input
                       type="text"
                       className="form-input"
@@ -1001,12 +735,12 @@ export default function SettingsPage() {
                       onChange={(e) => setCurrentUsername(e.target.value)}
                       placeholder="Enter current username"
                       required
-                      style={{ padding: "10px 14px", fontSize: "14px", background: "#ffffff" }}
+                      style={{ padding: "10px 14px", fontSize: "14.5px", background: "#ffffff" }}
                     />
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ fontSize: "12.5px", marginBottom: "6px" }}>Current Password</label>
+                    <label className="form-label" style={{ fontSize: "13px", marginBottom: "6px" }}>Current Password</label>
                     <div style={{ position: "relative" }}>
                       <input
                         type={showCurrentPassword ? "text" : "password"}
@@ -1015,7 +749,7 @@ export default function SettingsPage() {
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="Enter current password"
                         required
-                        style={{ padding: "10px 14px", paddingRight: "40px", fontSize: "14px", background: "#ffffff" }}
+                        style={{ padding: "10px 14px", paddingRight: "40px", fontSize: "14.5px", background: "#ffffff" }}
                       />
                       <button
                         type="button"
@@ -1028,7 +762,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                {/* Section 2: New Credentials */}
+                {/* Section 2: New login */}
                 <div
                   style={{
                     background: "var(--bg-tertiary)",
@@ -1041,16 +775,16 @@ export default function SettingsPage() {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", paddingBottom: "8px", borderBottom: "1px solid var(--border-color)" }}>
-                    <div style={{ width: "24px", height: "24px", borderRadius: "6px", background: "rgba(16, 185, 129, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669" }}>
+                    <div style={{ width: "24px", height: "24px", borderRadius: "6px", background: "var(--green-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)" }}>
                       <UserCog size={14} />
                     </div>
-                    <h3 style={{ fontSize: "12px", fontWeight: "700", color: "var(--text-primary)", textTransform: "uppercase", letterSpacing: "0.5px", margin: 0 }}>
-                      New Credentials
+                    <h3 style={{ fontSize: "12.5px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
+                      New login
                     </h3>
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ fontSize: "12.5px", marginBottom: "6px" }}>New Username / ID</label>
+                    <label className="form-label" style={{ fontSize: "13px", marginBottom: "6px" }}>New username</label>
                     <input
                       type="text"
                       className="form-input"
@@ -1058,21 +792,21 @@ export default function SettingsPage() {
                       onChange={(e) => setNewUsername(e.target.value)}
                       placeholder="Enter new username"
                       required
-                      style={{ padding: "10px 14px", fontSize: "14px", background: "#ffffff" }}
+                      style={{ padding: "10px 14px", fontSize: "14.5px", background: "#ffffff" }}
                     />
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ fontSize: "12.5px", marginBottom: "6px" }}>New Password</label>
+                    <label className="form-label" style={{ fontSize: "13px", marginBottom: "6px" }}>New Password</label>
                     <div style={{ position: "relative" }}>
                       <input
                         type={showNewPassword ? "text" : "password"}
                         className="form-input"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Min. 6 characters"
+                        placeholder="At least 8 characters"
                         required
-                        style={{ padding: "10px 14px", paddingRight: "40px", fontSize: "14px", background: "#ffffff" }}
+                        style={{ padding: "10px 14px", paddingRight: "40px", fontSize: "14.5px", background: "#ffffff" }}
                       />
                       <button
                         type="button"
@@ -1096,7 +830,7 @@ export default function SettingsPage() {
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "8px",
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     fontWeight: "600",
                     borderRadius: "10px",
                     cursor: loading ? "not-allowed" : "pointer",
@@ -1111,7 +845,7 @@ export default function SettingsPage() {
                   ) : (
                     <>
                       <Save size={16} />
-                      <span>Save &amp; Update Credentials</span>
+                      <span>Save changes</span>
                     </>
                   )}
                 </button>
@@ -1133,7 +867,7 @@ export default function SettingsPage() {
                 <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
                   Meta Webhook Configuration
                 </h2>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "2px 0 0" }}>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "2px 0 0" }}>
                   Endpoints required in Meta for Developers app to receive real-time message updates
                 </p>
               </div>
@@ -1143,18 +877,18 @@ export default function SettingsPage() {
               {/* Webhook Callback URL */}
               <div style={{ padding: "14px 16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                  <span style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--text-primary)" }}>Callback URL</span>
+                  <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-primary)" }}>Callback URL</span>
                   <button
                     type="button"
                     onClick={() => handleCopy(`${(process.env.NEXT_PUBLIC_API_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "")}/webhook`, "webhook")}
                     className="btn-secondary"
-                    style={{ fontSize: "11px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                    style={{ fontSize: "12px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
                   >
                     {copiedKey === "webhook" ? <Check size={12} color="green" /> : <Copy size={12} />}
                     <span>{copiedKey === "webhook" ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
-                <code style={{ fontSize: "13px", color: "var(--accent)", wordBreak: "break-all" }}>
+                <code style={{ fontSize: "13.5px", color: "var(--accent)", wordBreak: "break-all" }}>
                   {typeof window !== "undefined" ? `${(process.env.NEXT_PUBLIC_API_URL || window.location.origin).replace(/\/+$/, "")}/webhook` : "https://api.yourdomain.com/webhook"}
                 </code>
               </div>
@@ -1162,33 +896,24 @@ export default function SettingsPage() {
               {/* Verify Token */}
               <div style={{ padding: "14px 16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                  <span style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--text-primary)" }}>Verify Token</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy("assudani_wp_verify_token_2026", "token")}
-                    className="btn-secondary"
-                    style={{ fontSize: "11px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                  >
-                    {copiedKey === "token" ? <Check size={12} color="green" /> : <Copy size={12} />}
-                    <span>{copiedKey === "token" ? "Copied" : "Copy"}</span>
-                  </button>
+                  <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-primary)" }}>Verify Token</span>
                 </div>
-                <code style={{ fontSize: "13px", color: "var(--text-primary)" }}>
-                  assudani_wp_verify_token_2026
-                </code>
+                <span style={{ fontSize: "13.5px", color: "var(--text-secondary)" }}>
+                  Use the WEBHOOK_VERIFY_TOKEN value from your server settings. It is not shown here because it is a secret.
+                </span>
               </div>
 
               {/* Privacy Policy URL */}
               <div style={{ padding: "14px 16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                  <span style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--text-primary)" }}>Privacy Policy URL (Meta App Review)</span>
+                  <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-primary)" }}>Privacy Policy URL (Meta App Review)</span>
                   <div style={{ display: "flex", gap: "8px" }}>
                     <a
                       href="/privacy"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn-secondary"
-                      style={{ fontSize: "11px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px", textDecoration: "none" }}
+                      style={{ fontSize: "12px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px", textDecoration: "none" }}
                     >
                       <ExternalLink size={12} />
                       <span>Open</span>
@@ -1197,27 +922,27 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleCopy(typeof window !== "undefined" ? `${window.location.origin}/privacy` : "/privacy", "privacy")}
                       className="btn-secondary"
-                      style={{ fontSize: "11px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                      style={{ fontSize: "12px", padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
                     >
                       {copiedKey === "privacy" ? <Check size={12} color="green" /> : <Copy size={12} />}
                       <span>{copiedKey === "privacy" ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
                 </div>
-                <code style={{ fontSize: "13px", color: "var(--accent)", wordBreak: "break-all" }}>
+                <code style={{ fontSize: "13.5px", color: "var(--accent)", wordBreak: "break-all" }}>
                   {typeof window !== "undefined" ? `${window.location.origin}/privacy` : "/privacy"}
                 </code>
               </div>
 
               {/* Webhook Subscriptions Guide */}
               <div style={{ padding: "16px", background: "var(--bg-primary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
-                <div style={{ fontSize: "13px", fontWeight: "600", marginBottom: "8px", color: "var(--text-primary)" }}>
-                  Subscribed Webhook Fields:
+                <div style={{ fontSize: "13.5px", fontWeight: "600", marginBottom: "8px", color: "var(--text-primary)" }}>
+                  Turn on these webhook fields in Meta
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   {["messages", "message_template_status_update", "messaging_postbacks", "phone_number_quality_update"].map((field) => (
-                    <span key={field} style={{ fontSize: "12px", padding: "4px 10px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px", fontWeight: "500" }}>
-                      ✓ {field}
+                    <span key={field} style={{ fontSize: "12.5px", padding: "4px 10px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px", fontWeight: "500" }}>
+                      {field}
                     </span>
                   ))}
                 </div>
@@ -1237,39 +962,15 @@ export default function SettingsPage() {
               </div>
               <div>
                 <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
-                  System Architecture &amp; Platform Info
+                  System
                 </h2>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "2px 0 0" }}>
-                  Deployment environment, database, and real-time socket details
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "2px 0 0" }}>
+                  Checked just now from this browser.
                 </p>
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
-              <div style={{ padding: "16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-muted)", textTransform: "uppercase" }}>Edition</div>
-                <div style={{ fontSize: "16px", fontWeight: "700", color: "var(--text-primary)", marginTop: "4px" }}>Assudani WA Automations V3.0 PRO</div>
-                <div style={{ fontSize: "12px", color: "var(--secondary-accent)", marginTop: "4px" }}>● Production Active</div>
-              </div>
-
-              <div style={{ padding: "16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-muted)", textTransform: "uppercase" }}>Real-time Delivery</div>
-                <div style={{ fontSize: "16px", fontWeight: "700", color: "var(--text-primary)", marginTop: "4px" }}>Socket.io Engine</div>
-                <div style={{ fontSize: "12px", color: "var(--secondary-accent)", marginTop: "4px" }}>● Connected</div>
-              </div>
-
-              <div style={{ padding: "16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-muted)", textTransform: "uppercase" }}>Storage Engine</div>
-                <div style={{ fontSize: "16px", fontWeight: "700", color: "var(--text-primary)", marginTop: "4px" }}>Server Media Library</div>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>Permanent disk storage</div>
-              </div>
-
-              <div style={{ padding: "16px", background: "var(--bg-tertiary)", borderRadius: "12px", border: "1px solid var(--border-color)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "600", color: "var(--text-muted)", textTransform: "uppercase" }}>Cloud API Gateway</div>
-                <div style={{ fontSize: "16px", fontWeight: "700", color: "var(--text-primary)", marginTop: "4px" }}>Meta Graph v21.0</div>
-                <div style={{ fontSize: "12px", color: "var(--secondary-accent)", marginTop: "4px" }}>● Official WhatsApp Cloud API</div>
-              </div>
-            </div>
+            <SystemFacts />
           </section>
         )}
       </div>

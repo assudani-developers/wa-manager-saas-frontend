@@ -59,36 +59,36 @@ export function ToastProvider({ children }) {
           const isWarning = toast.type === "warning";
 
           const bg = isSuccess
-            ? "#ecfdf5"
+            ? "var(--green-soft)"
             : isError
-            ? "#fef2f2"
+            ? "var(--red-soft)"
             : isWarning
-            ? "#fffbeb"
-            : "#eff6ff";
+            ? "var(--gold-soft)"
+            : "var(--royal-soft)";
 
           const border = isSuccess
-            ? "#a7f3d0"
+            ? "var(--green-line)"
             : isError
-            ? "#fecaca"
+            ? "var(--red-line)"
             : isWarning
-            ? "#fde68a"
-            : "#bfdbfe";
+            ? "var(--gold-line)"
+            : "var(--royal-line)";
 
           const titleColor = isSuccess
-            ? "#065f46"
+            ? "var(--green)"
             : isError
-            ? "#991b1b"
+            ? "var(--red)"
             : isWarning
-            ? "#92400e"
-            : "#1e40af";
+            ? "var(--gold)"
+            : "var(--royal)";
 
           const textColor = isSuccess
-            ? "#047857"
+            ? "var(--green)"
             : isError
-            ? "#b91c1c"
+            ? "var(--red)"
             : isWarning
-            ? "#b45309"
-            : "#1d4ed8";
+            ? "var(--gold)"
+            : "var(--royal)";
 
           const IconComponent = isSuccess
             ? CheckCircle2
@@ -111,7 +111,7 @@ export function ToastProvider({ children }) {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "12px",
-                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05)",
+                boxShadow: "var(--shadow-lg)",
                 animation: "toastSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                 transition: "all 0.2s ease",
               }}
@@ -121,11 +121,11 @@ export function ToastProvider({ children }) {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 {toast.title && (
-                  <div style={{ fontSize: "13px", fontWeight: "700", color: titleColor, marginBottom: "2px" }}>
+                  <div style={{ fontSize: "13.5px", fontWeight: "700", color: titleColor, marginBottom: "2px" }}>
                     {toast.title}
                   </div>
                 )}
-                <div style={{ fontSize: "13px", color: textColor, lineHeight: "1.45", wordBreak: "break-word" }}>
+                <div style={{ fontSize: "13.5px", color: textColor, lineHeight: "1.45", wordBreak: "break-word" }}>
                   {toast.message}
                 </div>
               </div>

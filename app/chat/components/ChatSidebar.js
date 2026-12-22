@@ -42,10 +42,10 @@ export default function ChatSidebar({
                 gap: "4px",
                 padding: "5px 10px",
                 borderRadius: "8px",
-                background: "var(--accent, #2563eb)",
+                background: "var(--accent, var(--royal))",
                 color: "#ffffff",
                 border: "none",
-                fontSize: "12px",
+                fontSize: "12.5px",
                 fontWeight: "600",
                 cursor: "pointer",
                 transition: "all 0.15s ease",
@@ -58,12 +58,12 @@ export default function ChatSidebar({
             {isMasterAdmin && (
               <span
                 style={{
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: "600",
                   padding: "2px 8px",
                   borderRadius: "12px",
-                  background: "rgba(99, 102, 241, 0.12)",
-                  color: "#6366f1",
+                  background: "var(--royal-soft)",
+                  color: "var(--royal)",
                 }}
               >
                 Master View
@@ -79,11 +79,11 @@ export default function ChatSidebar({
               display: "grid",
               gridTemplateColumns: "1fr 1fr 1fr",
               gap: "4px",
-              background: "var(--bg-secondary, #f1f5f9)",
+              background: "var(--bg-secondary, var(--sunken))",
               padding: "3px",
               borderRadius: "8px",
               marginBottom: "10px",
-              fontSize: "11px",
+              fontSize: "12px",
               fontWeight: "600",
             }}
           >
@@ -96,7 +96,7 @@ export default function ChatSidebar({
                 border: "none",
                 cursor: "pointer",
                 background: adminScope === "all" ? "#fff" : "transparent",
-                color: adminScope === "all" ? "var(--accent, #2563eb)" : "var(--text-secondary)",
+                color: adminScope === "all" ? "var(--accent, var(--royal))" : "var(--text-secondary)",
                 boxShadow: adminScope === "all" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
                 transition: "all 0.15s ease",
               }}
@@ -112,7 +112,7 @@ export default function ChatSidebar({
                 border: "none",
                 cursor: "pointer",
                 background: adminScope === "assigned" ? "#fff" : "transparent",
-                color: adminScope === "assigned" ? "var(--accent, #2563eb)" : "var(--text-secondary)",
+                color: adminScope === "assigned" ? "var(--accent, var(--royal))" : "var(--text-secondary)",
                 boxShadow: adminScope === "assigned" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
                 transition: "all 0.15s ease",
               }}
@@ -128,7 +128,7 @@ export default function ChatSidebar({
                 border: "none",
                 cursor: "pointer",
                 background: adminScope === "unassigned" ? "#fff" : "transparent",
-                color: adminScope === "unassigned" ? "#d97706" : "var(--text-secondary)",
+                color: adminScope === "unassigned" ? "var(--gold)" : "var(--text-secondary)",
                 boxShadow: adminScope === "unassigned" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
                 transition: "all 0.15s ease",
               }}
@@ -145,23 +145,23 @@ export default function ChatSidebar({
                 display: "flex",
                 alignItems: "center",
                 gap: "6px",
-                background: "var(--bg-secondary, #f1f5f9)",
+                background: "var(--bg-secondary, var(--sunken))",
                 padding: "5px 8px",
                 borderRadius: "6px",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 600,
               }}
             >
-              <span style={{ color: "#64748b" }}>Client:</span>
+              <span style={{ color: "var(--ink-3)" }}>Client:</span>
               <select
                 value={adminClientFilter}
                 onChange={(e) => onClientFilterChange?.(e.target.value)}
                 style={{
                   border: "none",
                   outline: "none",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
-                  color: "#0f172a",
+                  color: "var(--ink)",
                   background: "transparent",
                   cursor: "pointer",
                   flex: 1,
@@ -213,7 +213,7 @@ export default function ChatSidebar({
               color: "var(--text-secondary)",
             }}
           >
-            <p style={{ fontSize: "14px" }}>
+            <p style={{ fontSize: "14.5px" }}>
               {searchQuery
                 ? "No contacts match your search"
                 : activeFilter !== "all"

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Megaphone, ArrowLeft, X, Image as ImageIcon, FolderOpen, Upload, Calendar, Clock, Send, Video } from "lucide-react";
-import api, { normalizeMediaUrl } from "../../lib/api";
+import api, { normalizeMediaUrl, newRequestKey } from "../../lib/api";
 import { useToast } from "../../components/ToastProvider";
 import MediaPickerModal from "../../components/MediaPickerModal";
 import { getSocket } from "../../lib/socket";
@@ -30,6 +30,7 @@ export default function NewCampaignPage() {
   const [selectedChannelId, setSelectedChannelId] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+  const launchKey = useRef(null);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [activeChannel, setActiveChannel] = useState(null);
@@ -121,11 +122,14 @@ export default function NewCampaignPage() {
   const requiresMediaHeader = headerComponent && ["IMAGE", "VIDEO", "DOCUMENT"].includes(headerComponent.format);
   const requiredMediaFormat = requiresMediaHeader ? headerComponent.format : null;
 
+  const localPreviewUrl = useMemo(() => (mediaFile ? URL.createObjectURL(mediaFile) : null), [mediaFile]);
+  useEffect(() => () => localPreviewUrl && URL.revokeObjectURL(localPreviewUrl), [localPreviewUrl]);
+
   let previewMediaUrl = null;
   if (selectedGalleryMedia) {
     previewMediaUrl = normalizeMediaUrl(selectedGalleryMedia.media_url);
   } else if (mediaFile && (mediaFile.type?.startsWith("image/") || mediaFile.type?.startsWith("video/"))) {
-    previewMediaUrl = URL.createObjectURL(mediaFile);
+    previewMediaUrl = localPreviewUrl;
   } else if (headerComponent?.example?.header_handle?.[0]?.startsWith("http")) {
     previewMediaUrl = headerComponent.example.header_handle[0];
   }
@@ -168,6 +172,16 @@ export default function NewCampaignPage() {
       return;
     }
 
+    if (isScheduled) {
+      const when = scheduleDate && scheduleTime ? new Date(`${scheduleDate}T${scheduleTime}`) : null;
+      if (!when || Number.isNaN(when.getTime()) || when <= new Date()) {
+        const msg = when ? "The schedule time has already passed. Pick a later time." : "Pick both a date and a time, or turn off scheduling.";
+        setError(msg);
+        showError(msg);
+        return;
+      }
+    }
+
     setSubmitting(true);
     setError(null);
 
@@ -200,12 +214,16 @@ export default function NewCampaignPage() {
         }
       }
 
+      // The same key is reused if this exact form is sent again after a network error, so nobody gets it twice
+      const details = [name, templateName, languageCode, selectedListIds, batchSize, skipAlreadySent, selectedChannelId, isScheduled && scheduleDate, isScheduled && scheduleTime, mediaFile?.name, selectedGalleryMedia?.id].join("|");
+      if (launchKey.current?.details !== details) launchKey.current = { details, key: newRequestKey() };
+
       const res = await api.post("/api/campaigns", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+        headers: { "Content-Type": "multipart/form-data", "Idempotency-Key": launchKey.current.key },
         timeout: 120000,
       });
 
-      const launchMsg = `Campaign "${res.data?.campaign?.name || name}" launched successfully! Processing ${res.data?.campaign?.total_recipients || ""} recipients...`;
+      const launchMsg = res.data?.message || "Campaign started.";
       setSuccess(launchMsg);
       showSuccess(launchMsg);
 
@@ -229,11 +247,11 @@ export default function NewCampaignPage() {
           <Link href="/campaigns" className="btn-secondary" style={{ padding: "10px" }}>
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="page-title">Launch Campaign</h1>
+          <h1 className="page-title">New campaign</h1>
         </div>
       </div>
 
-      <div className="page-content" style={{ display: "flex", gap: "28px", alignItems: "flex-start", maxWidth: "1280px" }}>
+      <div className="page-content form-with-preview" style={{ display: "flex", gap: "28px", alignItems: "flex-start", maxWidth: "1280px" }}>
         <div className="ui-card" style={{ flex: 1, minWidth: 0, padding: "28px" }}>
           <form onSubmit={handleSubmit}>
             { }
@@ -253,7 +271,7 @@ export default function NewCampaignPage() {
             { }
             {success && (
               <div style={{ padding: "16px", background: "var(--bubble-outbound)", border: "1px solid var(--secondary-accent-muted)", borderRadius: "12px", marginBottom: "24px", color: "var(--secondary-accent)", fontSize: "15px", fontWeight: "600" }}>
-                ✅ {success}
+                {success}
               </div>
             )}
 
@@ -266,22 +284,22 @@ export default function NewCampaignPage() {
                   justifyContent: "space-between",
                   padding: "12px 16px",
                   borderRadius: "10px",
-                  background: activeChannel.active_mode === "personal" ? "rgba(124, 58, 237, 0.08)" : "rgba(37, 99, 235, 0.08)",
-                  border: `1px solid ${activeChannel.active_mode === "personal" ? "rgba(124, 58, 237, 0.2)" : "rgba(37, 99, 235, 0.2)"}`,
+                  background: activeChannel.active_mode === "personal" ? "var(--plum-soft)" : "var(--royal-soft)",
+                  border: `1px solid ${activeChannel.active_mode === "personal" ? "var(--plum-line)" : "var(--royal-line)"}`,
                   marginBottom: "20px",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>Active Sender Channel:</span>
-                  <span style={{ color: activeChannel.active_mode === "personal" ? "#7c3aed" : "#2563eb", fontWeight: 700 }}>
+                  <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>Sending from</span>
+                  <span style={{ color: activeChannel.active_mode === "personal" ? "var(--plum)" : "var(--royal)", fontWeight: 700 }}>
                     {activeChannel.active_mode === "personal"
                       ? `Personal Meta API (${activeChannel.personal?.display_phone_number || activeChannel.personal?.verified_name || "Custom Number"})`
                       : (activeChannel.company?.phone_number ? `Company WhatsApp Central (${activeChannel.company.phone_number})` : "Company WhatsApp Central Channel")}
                   </span>
                 </div>
-                <Link href="/settings" style={{ fontSize: "12px", color: "var(--accent)", textDecoration: "none", fontWeight: 600 }}>
-                  Switch Channel →
+                <Link href="/settings" style={{ fontSize: "12.5px", color: "var(--accent)", textDecoration: "none", fontWeight: 600 }}>
+                  Change number
                 </Link>
               </div>
             )}
@@ -301,8 +319,8 @@ export default function NewCampaignPage() {
             {/* WhatsApp Sender Number Selector (Multiple Numbers Supported) */}
             <div className="form-group">
               <label className="form-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>WhatsApp Sender Number (भेजने वाला नंबर)</span>
-                <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: "normal" }}>
+                <span>WhatsApp Sender Number</span>
+                <span style={{ fontSize: "12.5px", color: "var(--text-muted)", fontWeight: "normal" }}>
                   {senderChannels.length > 1 ? `${senderChannels.length} Numbers Available` : "Target Sender"}
                 </span>
               </label>
@@ -319,7 +337,7 @@ export default function NewCampaignPage() {
                           padding: "12px 14px",
                           borderRadius: "10px",
                           border: isSelected ? "2px solid var(--accent)" : "1px solid var(--border)",
-                          background: isSelected ? "rgba(37, 99, 235, 0.06)" : "var(--bg-surface)",
+                          background: isSelected ? "var(--royal-soft)" : "var(--bg-surface)",
                           cursor: "pointer",
                           transition: "all 0.15s ease",
                           display: "flex",
@@ -338,15 +356,15 @@ export default function NewCampaignPage() {
                           }}
                         />
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontWeight: 700, fontSize: "13px", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
+                          <div style={{ fontWeight: 700, fontSize: "13.5px", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
                             <span>{chan.display_phone_number || chan.phone_number_id}</span>
                             {chan.is_default && (
-                              <span style={{ fontSize: "10px", background: "rgba(16, 185, 129, 0.15)", color: "#059669", padding: "1px 6px", borderRadius: "6px", fontWeight: 600 }}>
+                              <span style={{ fontSize: "11.5px", background: "var(--green-soft)", color: "var(--green)", padding: "1px 6px", borderRadius: "6px", fontWeight: 600 }}>
                                 Default
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: "12px", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <div style={{ fontSize: "12.5px", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {chan.verified_name || chan.channel_name} (ID: {chan.phone_number_id})
                           </div>
                         </div>
@@ -355,7 +373,7 @@ export default function NewCampaignPage() {
                   })}
                 </div>
               ) : (
-                <div style={{ padding: "12px 16px", background: "var(--bg-tertiary)", borderRadius: "10px", fontSize: "13px", color: "var(--text-secondary)" }}>
+                <div style={{ padding: "12px 16px", background: "var(--bg-tertiary)", borderRadius: "10px", fontSize: "13.5px", color: "var(--text-secondary)" }}>
                   Using Default WhatsApp Channel
                 </div>
               )}
@@ -364,7 +382,7 @@ export default function NewCampaignPage() {
             <div className="form-group">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <label className="form-label">Meta Template</label>
-                <Link href="/templates/new" style={{ fontSize: "12px", color: "var(--accent)", textDecoration: "none", fontWeight: "500" }}>
+                <Link href="/templates/new" style={{ fontSize: "12.5px", color: "var(--accent)", textDecoration: "none", fontWeight: "500" }}>
                   + Create New
                 </Link>
               </div>
@@ -400,11 +418,11 @@ export default function NewCampaignPage() {
                     <ImageIcon size={18} color="var(--accent)" />
                     Select {requiredMediaFormat.charAt(0) + requiredMediaFormat.slice(1).toLowerCase()} Header (Required)
                   </label>
-                  <span style={{ fontSize: "11px", fontWeight: "600", padding: "3px 8px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: "600", padding: "3px 8px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px" }}>
                     Header Media
                   </span>
                 </div>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "16px" }}>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "16px" }}>
                   This Meta template requires a {requiredMediaFormat.toLowerCase()} in the message header. You can pick an image from your software&apos;s Media Gallery or upload from your device.
                 </p>
 
@@ -424,10 +442,10 @@ export default function NewCampaignPage() {
                       />
                     )}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <div style={{ fontSize: "14.5px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {selectedGalleryMedia.original_name || "Gallery Media"}
                       </div>
-                      <span style={{ fontSize: "11px", color: "var(--secondary-accent)", fontWeight: "500", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                      <span style={{ fontSize: "12px", color: "var(--secondary-accent)", fontWeight: "500", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                         ✓ Selected from Media Gallery ({selectedGalleryMedia.resource_type || "media"})
                       </span>
                     </div>
@@ -435,7 +453,7 @@ export default function NewCampaignPage() {
                       <button
                         type="button"
                         className="btn-secondary"
-                        style={{ fontSize: "12px", padding: "6px 12px" }}
+                        style={{ fontSize: "12.5px", padding: "6px 12px" }}
                         onClick={() => setIsMediaPickerOpen(true)}
                       >
                         Change
@@ -456,10 +474,10 @@ export default function NewCampaignPage() {
                       {mediaFile.type?.startsWith("video/") ? <Video size={28} /> : <ImageIcon size={28} />}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <div style={{ fontSize: "14.5px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {mediaFile.name}
                       </div>
-                      <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                      <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
                         {(mediaFile.size / (1024 * 1024)).toFixed(2)} MB • {mediaFile.type?.startsWith("video/") ? "Video File" : "Device File"} • Ready to upload
                       </span>
                     </div>
@@ -477,7 +495,7 @@ export default function NewCampaignPage() {
                     <button
                       type="button"
                       className="btn-primary"
-                      style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13px", padding: "10px 18px" }}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13.5px", padding: "10px 18px" }}
                       onClick={() => setIsMediaPickerOpen(true)}
                     >
                       <FolderOpen size={16} />
@@ -486,7 +504,7 @@ export default function NewCampaignPage() {
 
                     <label
                       className="btn-secondary"
-                      style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13px", padding: "10px 18px", cursor: "pointer" }}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13.5px", padding: "10px 18px", cursor: "pointer" }}
                     >
                       <Upload size={16} />
                       <span>Upload from Device</span>
@@ -521,7 +539,7 @@ export default function NewCampaignPage() {
               ) : contactLists.length === 0 ? (
                 <div style={{ padding: "16px", background: "var(--warning-bg)", borderRadius: "12px", color: "var(--warning-text)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span>No contact lists found. Please upload a sheet first.</span>
-                  <Link href="/contacts" className="btn-secondary" style={{ padding: "8px 16px", fontSize: "13px" }}>
+                  <Link href="/contacts" className="btn-secondary" style={{ padding: "8px 16px", fontSize: "13.5px" }}>
                     Go to Contacts
                   </Link>
                 </div>
@@ -542,8 +560,8 @@ export default function NewCampaignPage() {
                         }}
                       />
                       <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ fontSize: "14px", fontWeight: "500", color: "var(--text-primary)" }}>{list.name}</span>
-                        <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{list.member_count || 0} contacts</span>
+                        <span style={{ fontSize: "14.5px", fontWeight: "500", color: "var(--text-primary)" }}>{list.name}</span>
+                        <span style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>{list.member_count || 0} contacts</span>
                       </div>
                     </label>
                   ))}
@@ -555,7 +573,7 @@ export default function NewCampaignPage() {
             <div style={{ marginTop: "28px", padding: "18px", borderRadius: "12px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
                 <Clock size={18} color="var(--accent)" />
-                <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)" }}>
+                <span style={{ fontSize: "14.5px", fontWeight: 700, color: "var(--text-primary)" }}>
                   Delivery Timing &amp; Dispatch
                 </span>
               </div>
@@ -568,10 +586,10 @@ export default function NewCampaignPage() {
                     padding: "10px 14px",
                     borderRadius: "8px",
                     border: `2px solid ${!isScheduled ? "var(--accent)" : "var(--border-color)"}`,
-                    background: !isScheduled ? "rgba(0, 34, 119, 0.08)" : "var(--bg-secondary)",
+                    background: !isScheduled ? "var(--royal-soft)" : "var(--bg-secondary)",
                     color: !isScheduled ? "var(--accent)" : "var(--text-muted)",
                     fontWeight: 600,
-                    fontSize: "13px",
+                    fontSize: "13.5px",
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
@@ -589,11 +607,11 @@ export default function NewCampaignPage() {
                   style={{
                     padding: "10px 14px",
                     borderRadius: "8px",
-                    border: `2px solid ${isScheduled ? "#7c3aed" : "var(--border-color)"}`,
-                    background: isScheduled ? "rgba(124, 58, 237, 0.08)" : "var(--bg-secondary)",
-                    color: isScheduled ? "#7c3aed" : "var(--text-muted)",
+                    border: `2px solid ${isScheduled ? "var(--plum)" : "var(--border-color)"}`,
+                    background: isScheduled ? "var(--plum-soft)" : "var(--bg-secondary)",
+                    color: isScheduled ? "var(--plum)" : "var(--text-muted)",
                     fontWeight: 600,
-                    fontSize: "13px",
+                    fontSize: "13.5px",
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
@@ -609,7 +627,7 @@ export default function NewCampaignPage() {
               {isScheduled && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginTop: "12px" }}>
                   <div>
-                    <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px", color: "var(--text-primary)" }}>
+                    <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, marginBottom: "4px", color: "var(--text-primary)" }}>
                       Dispatch Date
                     </label>
                     <input
@@ -625,13 +643,13 @@ export default function NewCampaignPage() {
                         background: "var(--bg-secondary)",
                         border: "1px solid var(--border-color)",
                         color: "var(--text-primary)",
-                        fontSize: "13px",
+                        fontSize: "13.5px",
                       }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px", color: "var(--text-primary)" }}>
+                    <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, marginBottom: "4px", color: "var(--text-primary)" }}>
                       Dispatch Time
                     </label>
                     <input
@@ -646,7 +664,7 @@ export default function NewCampaignPage() {
                         background: "var(--bg-secondary)",
                         border: "1px solid var(--border-color)",
                         color: "var(--text-primary)",
-                        fontSize: "13px",
+                        fontSize: "13.5px",
                       }}
                     />
                   </div>
@@ -656,13 +674,13 @@ export default function NewCampaignPage() {
 
             {/* Batch Sending & Safety Guardrails */}
             <div style={{ marginTop: "20px", padding: "18px", borderRadius: "12px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>
-              <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "10px" }}>
-                Batch Sending &amp; Safety Controls
+              <div style={{ fontSize: "14.5px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "10px" }}>
+                Who gets it
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", alignItems: "center" }}>
                 <div>
-                  <label className="form-label" style={{ fontSize: "12px", marginBottom: "6px", display: "block" }}>
+                  <label className="form-label" style={{ fontSize: "12.5px", marginBottom: "6px", display: "block" }}>
                     Batch Size (optional — blank = send all)
                   </label>
                   <input
@@ -672,7 +690,7 @@ export default function NewCampaignPage() {
                     placeholder="e.g., 25 or 50"
                     value={batchSize}
                     onChange={(e) => setBatchSize(e.target.value)}
-                    style={{ width: "100%", padding: "9px 12px", fontSize: "13px" }}
+                    style={{ width: "100%", padding: "9px 12px", fontSize: "13.5px" }}
                   />
                 </div>
 
@@ -683,13 +701,13 @@ export default function NewCampaignPage() {
                     onChange={(e) => setSkipAlreadySent(e.target.checked)}
                     style={{ width: "17px", height: "17px", marginTop: "2px", accentColor: "var(--accent)", cursor: "pointer" }}
                   />
-                  <span style={{ fontSize: "12.5px", color: "var(--text-primary)", lineHeight: 1.4 }}>
-                    <strong>No Duplicates:</strong> Skip contacts who already received a message before
+                  <span style={{ fontSize: "13px", color: "var(--text-primary)", lineHeight: 1.4 }}>
+                    <strong>Skip people messaged before.</strong> Untick to include everyone in the list, even if an earlier campaign reached them.
                   </span>
                 </label>
               </div>
 
-              <div style={{ marginTop: "12px", fontSize: "12px", color: "var(--text-muted)", lineHeight: 1.5 }}>
+              <div style={{ marginTop: "12px", fontSize: "12.5px", color: "var(--text-muted)", lineHeight: 1.5 }}>
                 Auto-pause enabled: campaign automatically pauses if wallet funds run out, Meta returns a payment/account error, or 3 consecutive messages fail. Resume continues from remaining &amp; failed contacts without resending delivered ones.
               </div>
             </div>
@@ -721,19 +739,19 @@ export default function NewCampaignPage() {
 
         {/* Right side: Live WhatsApp Preview */}
         <div style={{ width: "380px", flexShrink: 0, position: "sticky", top: "24px" }}>
-          <div style={{ background: "#e5ddd5", borderRadius: "16px", overflow: "hidden", boxShadow: "0 4px 16px rgba(0,0,0,0.1)", border: "1px solid #d1d5db" }}>
+          <div style={{ background: "#e5ddd5", borderRadius: "16px", overflow: "hidden", boxShadow: "var(--shadow-sm)", border: "1px solid var(--line-strong)" }}>
             {/* Header */}
             <div style={{ background: "#075e54", padding: "14px 16px", color: "white", display: "flex", alignItems: "center", gap: "10px" }}>
               <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <ImageIcon size={18} color="#075e54" />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: "600", fontSize: "14px" }}>WhatsApp Preview</div>
-                <div style={{ fontSize: "11px", opacity: 0.85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div style={{ fontWeight: "600", fontSize: "14.5px" }}>WhatsApp Preview</div>
+                <div style={{ fontSize: "12px", opacity: 0.85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {selectedTemplate ? selectedTemplate.name : "Select a template"}
                 </div>
               </div>
-              <span style={{ fontSize: "10px", padding: "3px 7px", background: "rgba(255,255,255,0.2)", borderRadius: "4px", fontWeight: "600" }}>
+              <span style={{ fontSize: "11.5px", padding: "3px 7px", background: "rgba(255,255,255,0.2)", borderRadius: "4px", fontWeight: "600" }}>
                 Preview
               </span>
             </div>
@@ -741,10 +759,10 @@ export default function NewCampaignPage() {
             {/* Chat Wallpaper Area */}
             <div style={{ padding: "18px 14px", backgroundColor: "#efeae2", backgroundImage: "radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px)", backgroundSize: "16px 16px", minHeight: "360px" }}>
               {selectedTemplate ? (
-                <div style={{ background: "white", borderRadius: "10px", padding: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.12)", maxWidth: "96%", borderTopLeftRadius: "2px" }}>
+                <div style={{ background: "white", borderRadius: "10px", padding: "12px", boxShadow: "var(--shadow-sm)", maxWidth: "96%", borderTopLeftRadius: "2px" }}>
                   {/* Header Image / Media */}
                   {requiresMediaHeader && (
-                    <div style={{ width: "100%", background: "#0f172a", borderRadius: "6px", marginBottom: "8px", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div style={{ width: "100%", background: "var(--ink)", borderRadius: "6px", marginBottom: "8px", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
                       {previewMediaUrl ? (
                         requiredMediaFormat === "VIDEO" || selectedGalleryMedia?.resource_type === "video" || mediaFile?.type?.startsWith("video/") ? (
                           <video
@@ -761,9 +779,9 @@ export default function NewCampaignPage() {
                           />
                         )
                       ) : (
-                        <div style={{ padding: "28px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", color: "#94a3b8" }}>
+                        <div style={{ padding: "28px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", color: "var(--ink-3)" }}>
                           {requiredMediaFormat === "VIDEO" ? <Video size={28} /> : <ImageIcon size={28} />}
-                          <span style={{ fontSize: "11px" }}>Attach or select {requiredMediaFormat.toLowerCase()}</span>
+                          <span style={{ fontSize: "12px" }}>Attach or select {requiredMediaFormat.toLowerCase()}</span>
                         </div>
                       )}
                     </div>
@@ -771,30 +789,30 @@ export default function NewCampaignPage() {
 
                   {/* Template Body */}
                   {bodyComponent && (
-                    <div style={{ fontSize: "13.5px", color: "#111", whiteSpace: "pre-wrap", lineHeight: "1.45" }}>
+                    <div style={{ fontSize: "14px", color: "var(--ink)", whiteSpace: "pre-wrap", lineHeight: "1.45" }}>
                       {previewBodyText}
                     </div>
                   )}
 
                   {/* Footer */}
                   {footerComponent && (
-                    <div style={{ fontSize: "11px", color: "#667781", marginTop: "6px" }}>
+                    <div style={{ fontSize: "12px", color: "var(--ink-3)", marginTop: "6px" }}>
                       {footerComponent.text}
                     </div>
                   )}
 
                   {/* Message Time & Double Checkmark */}
-                  <div style={{ fontSize: "11px", color: "#667781", textAlign: "right", marginTop: "4px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "3px" }}>
+                  <div style={{ fontSize: "12px", color: "var(--ink-3)", textAlign: "right", marginTop: "4px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "3px" }}>
                     <span>12:00 PM</span>
                     <span style={{ color: "#53bdeb" }}>✓✓</span>
                   </div>
 
                   {/* Buttons */}
                   {buttonsComponent?.buttons && buttonsComponent.buttons.length > 0 && (
-                    <div style={{ borderTop: "1px solid #f0f2f5", marginTop: "8px", paddingTop: "6px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                    <div style={{ borderTop: "1px solid var(--sunken)", marginTop: "8px", paddingTop: "6px", display: "flex", flexDirection: "column", gap: "4px" }}>
                       {buttonsComponent.buttons.map((btn, idx) => (
-                        <div key={idx} style={{ padding: "8px 10px", textAlign: "center", color: "#00a884", fontSize: "13px", fontWeight: "500", background: "#f8fafc", borderRadius: "6px" }}>
-                          {btn.type === "URL" ? "🔗 " : btn.type === "PHONE_NUMBER" ? "📞 " : "↩️ "}
+                        <div key={idx} style={{ padding: "8px 10px", textAlign: "center", color: "#00a884", fontSize: "13.5px", fontWeight: "500", background: "var(--canvas)", borderRadius: "6px" }}>
+                          {btn.type === "URL" ? "" : btn.type === "PHONE_NUMBER" ? "" : "↩"}
                           {btn.text}
                         </div>
                       ))}
@@ -802,10 +820,10 @@ export default function NewCampaignPage() {
                   )}
                 </div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "300px", color: "#64748b", textAlign: "center", background: "rgba(255,255,255,0.75)", borderRadius: "12px", padding: "20px" }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "300px", color: "var(--ink-3)", textAlign: "center", background: "rgba(255,255,255,0.75)", borderRadius: "12px", padding: "20px" }}>
                   <ImageIcon size={36} style={{ opacity: 0.4, marginBottom: "8px" }} />
-                  <span style={{ fontSize: "13px", fontWeight: "600" }}>No Template Selected</span>
-                  <span style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px" }}>Choose a template on the left to see live WhatsApp preview</span>
+                  <span style={{ fontSize: "13.5px", fontWeight: "600" }}>No Template Selected</span>
+                  <span style={{ fontSize: "12px", color: "var(--ink-3)", marginTop: "2px" }}>Choose a template on the left to see live WhatsApp preview</span>
                 </div>
               )}
             </div>

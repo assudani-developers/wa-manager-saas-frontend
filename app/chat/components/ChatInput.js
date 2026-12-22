@@ -316,11 +316,11 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
             <div className="form-group">
               <label className="form-label">Template Name</label>
               {loadingTemplates ? (
-                <div style={{ padding: "10px", color: "var(--text-secondary)", fontSize: "14px" }}>
+                <div style={{ padding: "10px", color: "var(--text-secondary)", fontSize: "14.5px" }}>
                   Loading templates...
                 </div>
               ) : templates.length === 0 ? (
-                <div style={{ padding: "10px", color: "var(--warning-text)", fontSize: "14px" }}>
+                <div style={{ padding: "10px", color: "var(--warning-text)", fontSize: "14.5px" }}>
                   No approved templates found.
                 </div>
               ) : (
@@ -366,11 +366,11 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
                             <ImageIcon size={16} color="var(--accent)" />
                             {mediaLabel} Header (Required)
                           </label>
-                          <span style={{ fontSize: "11px", fontWeight: "600", padding: "2px 8px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px" }}>
+                          <span style={{ fontSize: "12px", fontWeight: "600", padding: "2px 8px", background: "var(--accent-glow)", color: "var(--accent)", borderRadius: "6px" }}>
                             Required
                           </span>
                         </div>
-                        <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "12px" }}>
+                        <p style={{ fontSize: "12.5px", color: "var(--text-muted)", marginBottom: "12px" }}>
                           Choose an image from your software&apos;s Media Gallery or upload from your device.
                         </p>
 
@@ -388,10 +388,10 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
                               </div>
                             )}
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              <div style={{ fontSize: "13.5px", fontWeight: "600", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                 {templateParams["header_media_name"] || "Selected Media"}
                               </div>
-                              <span style={{ fontSize: "11px", color: "var(--secondary-accent)", fontWeight: "500" }}>
+                              <span style={{ fontSize: "12px", color: "var(--secondary-accent)", fontWeight: "500" }}>
                                 ✓ Ready to send
                               </span>
                             </div>
@@ -399,7 +399,7 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
                               <button
                                 type="button"
                                 className="btn-secondary"
-                                style={{ fontSize: "12px", padding: "4px 10px" }}
+                                style={{ fontSize: "12.5px", padding: "4px 10px" }}
                                 onClick={() => setIsMediaPickerOpen(true)}
                               >
                                 Change
@@ -426,7 +426,7 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
                             <button
                               type="button"
                               className="btn-primary"
-                              style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", padding: "8px 14px" }}
+                              style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", padding: "8px 14px" }}
                               onClick={() => setIsMediaPickerOpen(true)}
                             >
                               <FolderOpen size={15} />
@@ -435,7 +435,7 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
 
                             <label
                               className="btn-secondary"
-                              style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", padding: "8px 14px", cursor: uploadingHeaderMedia ? "not-allowed" : "pointer" }}
+                              style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", padding: "8px 14px", cursor: uploadingHeaderMedia ? "not-allowed" : "pointer" }}
                             >
                               <Upload size={15} />
                               <span>{uploadingHeaderMedia ? "Uploading..." : "Upload from Device"}</span>
@@ -478,17 +478,17 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
             )}
 
             {selectedTemplate && (
-              <div style={{ marginTop: "18px", padding: "14px", background: "#e5ddd5", borderRadius: "12px", border: "1px solid #d1d5db" }}>
-                <div style={{ fontSize: "11px", fontWeight: "600", color: "#075e54", marginBottom: "8px", textTransform: "uppercase" }}>
+              <div style={{ marginTop: "18px", padding: "14px", background: "#e5ddd5", borderRadius: "12px", border: "1px solid var(--line-strong)" }}>
+                <div style={{ fontSize: "12px", fontWeight: "600", color: "#075e54", marginBottom: "8px" }}>
                   Live Message Preview:
                 </div>
-                <div style={{ background: "white", borderRadius: "8px", padding: "10px", boxShadow: "0 1px 2px rgba(0,0,0,0.1)", maxWidth: "100%" }}>
+                <div style={{ background: "white", borderRadius: "8px", padding: "10px", boxShadow: "var(--shadow-sm)", maxWidth: "100%" }}>
                   {selectedTemplate.components?.find((c) => c.type === "HEADER")?.format === "IMAGE" && (
-                    <div style={{ width: "100%", background: "#f1f5f9", borderRadius: "6px", marginBottom: "8px", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div style={{ width: "100%", background: "var(--sunken)", borderRadius: "6px", marginBottom: "8px", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
                       {templateParams["header_media"] ? (
                         <img src={templateParams["header_media"]} alt="Header" style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px" }} />
                       ) : (
-                        <div style={{ padding: "20px 0", color: "#64748b", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+                        <div style={{ padding: "20px 0", color: "var(--ink-3)", fontSize: "12.5px", display: "flex", alignItems: "center", gap: "6px" }}>
                           <ImageIcon size={18} />
                           <span>Image Header</span>
                         </div>
@@ -497,7 +497,7 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
                   )}
 
                   {selectedTemplate.components?.find((c) => c.type === "BODY") && (
-                    <div style={{ fontSize: "13px", color: "#111", whiteSpace: "pre-wrap", lineHeight: "1.4" }}>
+                    <div style={{ fontSize: "13.5px", color: "var(--ink)", whiteSpace: "pre-wrap", lineHeight: "1.4" }}>
                       {selectedTemplate.components
                         .find((c) => c.type === "BODY")
                         .text.replace(/\{\{(\d+)\}\}/g, (_, num) => templateParams[`body_${num}`] || `{{${num}}}`)}
@@ -505,12 +505,12 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
                   )}
 
                   {selectedTemplate.components?.find((c) => c.type === "FOOTER") && (
-                    <div style={{ fontSize: "11px", color: "#667781", marginTop: "4px" }}>
+                    <div style={{ fontSize: "12px", color: "var(--ink-3)", marginTop: "4px" }}>
                       {selectedTemplate.components.find((c) => c.type === "FOOTER").text}
                     </div>
                   )}
 
-                  <div style={{ fontSize: "10px", color: "#667781", textAlign: "right", marginTop: "4px" }}>12:00 PM</div>
+                  <div style={{ fontSize: "11.5px", color: "var(--ink-3)", textAlign: "right", marginTop: "4px" }}>12:00 PM</div>
                 </div>
               </div>
             )}
@@ -547,7 +547,7 @@ export default function ChatInput({ contactId, windowInfo, onMessageSent }) {
               <div style={{ marginTop: "12px", padding: "12px", background: "var(--bg-tertiary)", borderRadius: "8px", border: "1px solid var(--border-color)", display: "flex", alignItems: "center", gap: "12px" }}>
                 <Paperclip size={20} className="text-muted" />
                 <span style={{ fontWeight: 500, wordBreak: "break-all" }}>{selectedFile?.name}</span>
-                <span className="text-muted" style={{ fontSize: "12px", marginLeft: "auto" }}>
+                <span className="text-muted" style={{ fontSize: "12.5px", marginLeft: "auto" }}>
                   {(selectedFile?.size / 1024 / 1024).toFixed(2)} MB
                 </span>
               </div>

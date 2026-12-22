@@ -48,12 +48,12 @@ export default function ContactItem({ contact, isActive, onClick, showOwnerBadge
               contact.client_owner_name && contact.client_owner_name.toLowerCase() !== "piyushassudani" ? (
                 <span
                   style={{
-                    fontSize: "10px",
+                    fontSize: "11.5px",
                     fontWeight: "600",
                     padding: "1px 6px",
                     borderRadius: "4px",
-                    background: "rgba(59, 130, 246, 0.12)",
-                    color: "#2563eb",
+                    background: "var(--royal-soft)",
+                    color: "var(--royal)",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
                   }}
@@ -64,12 +64,12 @@ export default function ContactItem({ contact, isActive, onClick, showOwnerBadge
               ) : (
                 <span
                   style={{
-                    fontSize: "10px",
+                    fontSize: "11.5px",
                     fontWeight: "600",
                     padding: "1px 6px",
                     borderRadius: "4px",
-                    background: "rgba(245, 158, 11, 0.12)",
-                    color: "#d97706",
+                    background: "var(--gold-soft)",
+                    color: "var(--gold)",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
                   }}

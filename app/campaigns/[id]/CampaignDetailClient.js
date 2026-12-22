@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -37,6 +37,7 @@ export default function CampaignDetailPage() {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview"); // overview, messages, analytics
   const [filter, setFilter] = useState("all");
 
@@ -271,20 +272,20 @@ export default function CampaignDetailPage() {
         );
       case "delivered":
         return (
-          <span style={{ color: "var(--status-delivered, #10b981)", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600" }}>
+          <span style={{ color: "var(--status-delivered, var(--green))", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600" }}>
             <CheckCircle2 size={14} /> Delivered
           </span>
         );
       case "sent":
         return (
-          <span style={{ color: "#8b5cf6", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600" }}>
+          <span style={{ color: "var(--plum)", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600" }}>
             <Clock size={14} /> Sent
           </span>
         );
       case "not-on-whatsapp":
         return (
           <span
-            style={{ color: "#ef4444", background: "#fef2f2", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12px" }}
+            style={{ color: "var(--red)", background: "var(--red-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
             <XCircle size={14} /> Not on WA
@@ -293,7 +294,7 @@ export default function CampaignDetailPage() {
       case "spam-filtered":
         return (
           <span
-            style={{ color: "#dc2626", background: "#fee2e2", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12px" }}
+            style={{ color: "var(--red)", background: "var(--red-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
             <ShieldAlert size={14} /> Spam / Blocked
@@ -302,7 +303,7 @@ export default function CampaignDetailPage() {
       case "rate-limit":
         return (
           <span
-            style={{ color: "#d97706", background: "#fef3c7", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12px" }}
+            style={{ color: "var(--gold)", background: "var(--gold-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
             <Zap size={14} /> Rate Limit
@@ -311,7 +312,7 @@ export default function CampaignDetailPage() {
       case "template-mismatch":
         return (
           <span
-            style={{ color: "#b45309", background: "#fef3c7", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12px" }}
+            style={{ color: "var(--gold)", background: "var(--gold-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
             <AlertTriangle size={14} /> Template Error
@@ -321,7 +322,7 @@ export default function CampaignDetailPage() {
       case "failed":
         return (
           <span
-            style={{ color: "#ef4444", background: "#fef2f2", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12px" }}
+            style={{ color: "var(--red)", background: "var(--red-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
             <XCircle size={14} /> Failed
@@ -468,11 +469,11 @@ export default function CampaignDetailPage() {
     if (!campaign || !recipients.length) return null;
 
     const errorCategories = {
-      "not-on-whatsapp": { label: "Not on WhatsApp", count: 0, sample: "Recipient phone number is not registered on WhatsApp.", color: "#ef4444" },
-      "spam-filtered": { label: "Spam / Ecosystem Filtered", count: 0, sample: "Filtered by Meta customer frequency caps or spam protection.", color: "#dc2626" },
-      "rate-limit": { label: "Cloud API Rate Limit", count: 0, sample: "Meta messaging tier or Cloud API throughput limit exceeded.", color: "#d97706" },
-      "template-mismatch": { label: "Template Parameter Issue", count: 0, sample: "Header media or body parameter variables did not match template format.", color: "#b45309" },
-      "other-failed": { label: "Other Dispatch Failures", count: 0, sample: "Meta rejected the message during API dispatch.", color: "#6b7280" },
+      "not-on-whatsapp": { label: "Not on WhatsApp", count: 0, sample: "Recipient phone number is not registered on WhatsApp.", color: "var(--red)" },
+      "spam-filtered": { label: "Spam / Ecosystem Filtered", count: 0, sample: "Filtered by Meta customer frequency caps or spam protection.", color: "var(--red)" },
+      "rate-limit": { label: "Cloud API Rate Limit", count: 0, sample: "Meta messaging tier or Cloud API throughput limit exceeded.", color: "var(--gold)" },
+      "template-mismatch": { label: "Template Parameter Issue", count: 0, sample: "Header media or body parameter variables did not match template format.", color: "var(--gold)" },
+      "other-failed": { label: "Other Dispatch Failures", count: 0, sample: "Meta rejected the message during API dispatch.", color: "var(--ink-3)" },
     };
 
     recipients.forEach((r) => {
@@ -613,9 +614,9 @@ export default function CampaignDetailPage() {
   }
 
   return (
-    <div className="page-container" style={{ background: "#f5f7f9" }}>
+    <div className="page-container" style={{ background: "var(--canvas)" }}>
       {/* Page Header */}
-      <div className="page-header" style={{ display: "flex", flexDirection: "column", gap: "16px", paddingBottom: 0, borderBottom: "none" }}>
+      <div className="page-header" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: "16px", paddingBottom: 0, borderBottom: "none" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
             <Link href="/campaigns" className="btn-secondary" style={{ padding: "10px", background: "#fff" }}>
@@ -623,8 +624,8 @@ export default function CampaignDetailPage() {
             </Link>
             <div>
               <h1 className="page-title" style={{ margin: 0 }}>{campaign.name}</h1>
-              <p style={{ color: "var(--text-muted)", fontSize: "13px", marginTop: "4px" }}>
-                Created on {format(new Date(campaign.created_at), "MMM d, yyyy 'at' h:mm a")} • Template: <strong>{campaign.template_name}</strong>
+              <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginTop: "4px" }}>
+                Created on {format(new Date(campaign.created_at), "d MMM yyyy, h:mm a")} with <strong>{campaign.template_name}</strong>
               </p>
             </div>
           </div>
@@ -641,11 +642,11 @@ export default function CampaignDetailPage() {
                   alignItems: "center",
                   gap: "6px",
                   background: "#fff",
-                  color: "#059669",
-                  borderColor: "#10b981",
+                  color: "var(--green)",
+                  borderColor: "var(--green)",
                   fontWeight: "600",
                   padding: "8px 14px",
-                  fontSize: "13px"
+                  fontSize: "13.5px"
                 }}
                 title="Export all recipient analytics and delivery records to Microsoft Excel (.xlsx)"
               >
@@ -664,12 +665,12 @@ export default function CampaignDetailPage() {
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
-                  background: "rgba(245, 158, 11, 0.12)",
-                  color: "#d97706",
-                  borderColor: "rgba(245, 158, 11, 0.3)",
+                  background: "var(--gold-soft)",
+                  color: "var(--gold)",
+                  borderColor: "var(--gold-line)",
                   fontWeight: "600",
                   padding: "8px 14px",
-                  fontSize: "13px",
+                  fontSize: "13.5px",
                 }}
               >
                 <Pause size={15} />
@@ -690,11 +691,11 @@ export default function CampaignDetailPage() {
                   style={{
                     width: "70px",
                     padding: "7px 8px",
-                    fontSize: "13px",
+                    fontSize: "13.5px",
                     borderRadius: "8px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid var(--line-strong)",
                     background: "#fff",
-                    color: "#0f172a",
+                    color: "var(--ink)",
                   }}
                 />
                 <button
@@ -705,12 +706,12 @@ export default function CampaignDetailPage() {
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "6px",
-                    background: "#2563eb",
-                    borderColor: "#2563eb",
+                    background: "var(--royal)",
+                    borderColor: "var(--royal)",
                     fontWeight: "600",
                     padding: "8px 14px",
-                    fontSize: "13px",
-                    boxShadow: "0 2px 8px rgba(37,99,235,0.25)"
+                    fontSize: "13.5px",
+                    boxShadow: "var(--shadow-sm)"
                   }}
                   title={
                     Number(campaign?.retryable_failed_count) > 0
@@ -734,11 +735,11 @@ export default function CampaignDetailPage() {
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "6px",
-                    background: "#dc2626",
-                    borderColor: "#dc2626",
+                    background: "var(--red)",
+                    borderColor: "var(--red)",
                     fontWeight: "600",
                     padding: "8px 14px",
-                    fontSize: "13px"
+                    fontSize: "13.5px"
                   }}
                 >
                   <RotateCw size={15} className={retrying ? "animate-spin" : ""} />
@@ -756,13 +757,13 @@ export default function CampaignDetailPage() {
                       background: "#fff",
                       border: "1px solid var(--border-color)",
                       borderRadius: "8px",
-                      boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
+                      boxShadow: "var(--shadow-lg)",
                       minWidth: "260px",
                       zIndex: 100,
                       overflow: "hidden"
                     }}
                   >
-                    <div style={{ padding: "8px 12px", background: "#f8fafc", fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase" }}>
+                    <div style={{ padding: "8px 12px", background: "var(--canvas)", fontSize: "12px", fontWeight: "700", color: "var(--ink-3)" }}>
                       Resend Options
                     </div>
                     <button
@@ -773,18 +774,18 @@ export default function CampaignDetailPage() {
                         textAlign: "left",
                         background: "none",
                         border: "none",
-                        borderBottom: "1px solid #f1f5f9",
+                        borderBottom: "1px solid var(--sunken)",
                         cursor: "pointer",
-                        fontSize: "13px",
+                        fontSize: "13.5px",
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center"
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                       onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                     >
-                      <span style={{ fontWeight: "600", color: "#111" }}>Resend All Failed (New Campaign)</span>
-                      <span style={{ background: "#fee2e2", color: "#ef4444", padding: "2px 6px", borderRadius: "10px", fontSize: "11px", fontWeight: "700" }}>{failedCount}</span>
+                      <span style={{ fontWeight: "600", color: "var(--ink)" }}>Resend All Failed (New Campaign)</span>
+                      <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{failedCount}</span>
                     </button>
 
                     {categoryCounts["rate-limit"] > 0 && (
@@ -796,18 +797,18 @@ export default function CampaignDetailPage() {
                           textAlign: "left",
                           background: "none",
                           border: "none",
-                          borderBottom: "1px solid #f1f5f9",
+                          borderBottom: "1px solid var(--sunken)",
                           cursor: "pointer",
-                          fontSize: "13px",
+                          fontSize: "13.5px",
                           display: "flex",
                           justifyContent: "space-between",
                           alignItems: "center"
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                       >
                         <span>Retry Rate Limit / Meta Errors</span>
-                        <span style={{ background: "#fef3c7", color: "#d97706", padding: "2px 6px", borderRadius: "10px", fontSize: "11px", fontWeight: "700" }}>{categoryCounts["rate-limit"]}</span>
+                        <span style={{ background: "var(--gold-soft)", color: "var(--gold)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{categoryCounts["rate-limit"]}</span>
                       </button>
                     )}
 
@@ -820,18 +821,18 @@ export default function CampaignDetailPage() {
                           textAlign: "left",
                           background: "none",
                           border: "none",
-                          borderBottom: "1px solid #f1f5f9",
+                          borderBottom: "1px solid var(--sunken)",
                           cursor: "pointer",
-                          fontSize: "13px",
+                          fontSize: "13.5px",
                           display: "flex",
                           justifyContent: "space-between",
                           alignItems: "center"
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                       >
                         <span>Retry Spam / Filtered</span>
-                        <span style={{ background: "#fee2e2", color: "#dc2626", padding: "2px 6px", borderRadius: "10px", fontSize: "11px", fontWeight: "700" }}>{categoryCounts["spam-filtered"]}</span>
+                        <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{categoryCounts["spam-filtered"]}</span>
                       </button>
                     )}
 
@@ -844,18 +845,18 @@ export default function CampaignDetailPage() {
                           textAlign: "left",
                           background: "none",
                           border: "none",
-                          borderBottom: "1px solid #f1f5f9",
+                          borderBottom: "1px solid var(--sunken)",
                           cursor: "pointer",
-                          fontSize: "13px",
+                          fontSize: "13.5px",
                           display: "flex",
                           justifyContent: "space-between",
                           alignItems: "center"
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                       >
-                        <span>Retry Not on WA Numbers</span>
-                        <span style={{ background: "#fee2e2", color: "#ef4444", padding: "2px 6px", borderRadius: "10px", fontSize: "11px", fontWeight: "700" }}>{categoryCounts["not-on-whatsapp"]}</span>
+                        <span>Retry numbers not on WhatsApp</span>
+                        <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{categoryCounts["not-on-whatsapp"]}</span>
                       </button>
                     )}
 
@@ -866,19 +867,19 @@ export default function CampaignDetailPage() {
                           width: "100%",
                           padding: "10px 14px",
                           textAlign: "left",
-                          background: "#eff6ff",
+                          background: "var(--royal-soft)",
                           border: "none",
                           cursor: "pointer",
-                          fontSize: "13px",
+                          fontSize: "13.5px",
                           display: "flex",
                           justifyContent: "space-between",
                           alignItems: "center",
-                          color: "#1d4ed8",
+                          color: "var(--royal)",
                           fontWeight: "600"
                         }}
                       >
                         <span>Retry Current Filtered View</span>
-                        <span style={{ background: "#dbeafe", color: "#1d4ed8", padding: "2px 6px", borderRadius: "10px", fontSize: "11px" }}>{categoryCounts[filter]}</span>
+                        <span style={{ background: "var(--royal-soft)", color: "var(--royal)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px" }}>{categoryCounts[filter]}</span>
                       </button>
                     )}
                   </div>
@@ -898,7 +899,7 @@ export default function CampaignDetailPage() {
                 background: "none",
                 border: "none",
                 padding: "12px 4px",
-                fontSize: "14px",
+                fontSize: "14.5px",
                 fontWeight: activeTab === tab ? "600" : "500",
                 color: activeTab === tab ? "var(--accent)" : "var(--text-secondary)",
                 borderBottom: activeTab === tab ? "2px solid var(--accent)" : "2px solid transparent",
@@ -911,7 +912,7 @@ export default function CampaignDetailPage() {
             >
               {tab}
               {tab === "messages" && failedCount > 0 && (
-                <span style={{ background: "#fee2e2", color: "#ef4444", fontSize: "11px", padding: "1px 6px", borderRadius: "10px", fontWeight: "700" }}>
+                <span style={{ background: "var(--red-soft)", color: "var(--red)", fontSize: "12px", padding: "1px 6px", borderRadius: "10px", fontWeight: "700" }}>
                   {failedCount}
                 </span>
               )}
@@ -920,54 +921,54 @@ export default function CampaignDetailPage() {
         </div>
       </div>
 
-      <div className="page-content" style={{ padding: "24px" }}>
+      <div className="page-content" style={{ paddingTop: "24px" }}>
         {/* OVERVIEW TAB */}
         {activeTab === "overview" && (
-          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "24px" }}>
+          <div className="overview-grid">
             {/* Left Column */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
               {/* Top Stats Cards */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
-                <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "500", marginBottom: "8px" }}>Engagement Rate</div>
-                  <div style={{ fontSize: "28px", fontWeight: "bold", color: "#111" }}>{engagementRate}%</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "4px" }}>Percentage of messages read</div>
+              <div className="stat-trio" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
+                <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>Read rate</div>
+                  <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)" }}>{engagementRate}%</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Of delivered messages</div>
                 </div>
-                <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "500", marginBottom: "8px" }}>Delivery Rate</div>
-                  <div style={{ fontSize: "28px", fontWeight: "bold", color: "#111" }}>{deliveryRate}%</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "4px" }}>Percentage of messages delivered</div>
+                <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>Delivery rate</div>
+                  <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)" }}>{deliveryRate}%</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Of sent messages</div>
                 </div>
-                <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "500", marginBottom: "8px" }}>Total Contacts</div>
-                  <div style={{ fontSize: "28px", fontWeight: "bold", color: "#111" }}>{totalContacts}</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "4px" }}>All contacts selected for this campaign</div>
+                <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>Total Contacts</div>
+                  <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)" }}>{totalContacts}</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>All contacts selected for this campaign</div>
                 </div>
               </div>
 
               {/* Status Breakdown */}
-              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "4px" }}>Status Breakdown</h3>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "24px" }}>
-                  Funnel: Total contacts → Sent → Delivered → Read
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "24px" }}>
+                  How far each message got.
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {[
-                    { label: "Total Contacts", count: totalContacts, color: "#64748b" },
-                    { label: "Sent", count: sentCount, color: "#a855f7" },
-                    { label: "Delivered", count: deliveredCount, color: "#22c55e" },
-                    { label: "Read", count: readCount, color: "#3b82f6" },
-                    { label: "Failed (All)", count: failedCount, color: "#ef4444" },
+                    { label: "Total Contacts", count: totalContacts, color: "var(--ink-3)" },
+                    { label: "Sent", count: sentCount, color: "var(--plum)" },
+                    { label: "Delivered", count: deliveredCount, color: "var(--green)" },
+                    { label: "Read", count: readCount, color: "var(--royal)" },
+                    { label: "Failed (All)", count: failedCount, color: "var(--red)" },
                   ].map((stat) => (
                     <div key={stat.label}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", fontWeight: "500", marginBottom: "6px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", fontWeight: "500", marginBottom: "6px" }}>
                         <span>{stat.label}</span>
                         <span style={{ color: "var(--text-muted)" }}>
                           {stat.count} <span style={{ marginLeft: "8px" }}>{totalContacts > 0 ? Math.round((stat.count / totalContacts) * 100) : 0}%</span>
                         </span>
                       </div>
-                      <div style={{ width: "100%", height: "8px", background: "#f1f5f9", borderRadius: "4px", overflow: "hidden" }}>
+                      <div style={{ width: "100%", height: "8px", background: "var(--sunken)", borderRadius: "4px", overflow: "hidden" }}>
                         <div
                           style={{
                             width: `${totalContacts > 0 ? (stat.count / totalContacts) * 100 : 0}%`,
@@ -984,15 +985,15 @@ export default function CampaignDetailPage() {
 
               {/* Sender Number Breakdown (नंबर अनुसार डिलीवरी रिपोर्ट) */}
               {senderBreakdown.length > 0 && (
-                <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+                <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
                     <div>
-                      <h3 style={{ fontSize: "16px", fontWeight: "600", margin: 0 }}>Sender Number Breakdown (नंबर अनुसार डिलीवरी रिपोर्ट)</h3>
-                      <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
+                      <h3 style={{ fontSize: "16px", fontWeight: "600", margin: 0 }}>By sender number</h3>
+                      <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
                         Delivery count and success rate broken down by WhatsApp sender number
                       </p>
                     </div>
-                    <span style={{ fontSize: "12px", background: "rgba(37, 99, 235, 0.1)", color: "#2563eb", padding: "4px 10px", borderRadius: "20px", fontWeight: "600" }}>
+                    <span style={{ fontSize: "12.5px", background: "var(--royal-soft)", color: "var(--royal)", padding: "4px 10px", borderRadius: "20px", fontWeight: "600" }}>
                       {senderBreakdown.length} Sender {senderBreakdown.length > 1 ? "Numbers" : "Number"}
                     </span>
                   </div>
@@ -1007,22 +1008,22 @@ export default function CampaignDetailPage() {
                             border: "1px solid var(--border-color)",
                             borderRadius: "10px",
                             padding: "16px",
-                            background: "#fafbfc",
+                            background: "var(--canvas)",
                           }}
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
                             <div>
-                              <div style={{ fontWeight: "700", fontSize: "15px", color: "#111" }}>{sb.phone}</div>
-                              <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>{sb.name}</div>
+                              <div style={{ fontWeight: "700", fontSize: "15px", color: "var(--ink)" }}>{sb.phone}</div>
+                              <div style={{ fontSize: "12.5px", color: "var(--text-muted)", marginTop: "2px" }}>{sb.name}</div>
                             </div>
                             <span
                               style={{
-                                fontSize: "12px",
+                                fontSize: "12.5px",
                                 fontWeight: "700",
                                 padding: "3px 8px",
                                 borderRadius: "6px",
-                                background: rate >= 80 ? "rgba(16, 185, 129, 0.12)" : "rgba(245, 158, 11, 0.12)",
-                                color: rate >= 80 ? "#059669" : "#d97706",
+                                background: rate >= 80 ? "var(--green-soft)" : "var(--gold-soft)",
+                                color: rate >= 80 ? "var(--green)" : "var(--gold)",
                               }}
                             >
                               {rate}% Success
@@ -1030,26 +1031,26 @@ export default function CampaignDetailPage() {
                           </div>
 
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "8px", textAlign: "center", marginBottom: "12px" }}>
-                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid #f1f5f9" }}>
-                              <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Total</div>
-                              <div style={{ fontSize: "15px", fontWeight: "700", color: "#111" }}>{sb.total}</div>
+                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid var(--sunken)" }}>
+                              <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Total</div>
+                              <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--ink)" }}>{sb.total}</div>
                             </div>
-                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid #f1f5f9" }}>
-                              <div style={{ fontSize: "11px", color: "#059669" }}>Delivered</div>
-                              <div style={{ fontSize: "15px", fontWeight: "700", color: "#059669" }}>{sb.delivered}</div>
+                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid var(--sunken)" }}>
+                              <div style={{ fontSize: "12px", color: "var(--green)" }}>Delivered</div>
+                              <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--green)" }}>{sb.delivered}</div>
                             </div>
-                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid #f1f5f9" }}>
-                              <div style={{ fontSize: "11px", color: "#0284c7" }}>Read</div>
-                              <div style={{ fontSize: "15px", fontWeight: "700", color: "#0284c7" }}>{sb.read}</div>
+                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid var(--sunken)" }}>
+                              <div style={{ fontSize: "12px", color: "var(--royal)" }}>Read</div>
+                              <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--royal)" }}>{sb.read}</div>
                             </div>
-                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid #f1f5f9" }}>
-                              <div style={{ fontSize: "11px", color: "#dc2626" }}>Failed</div>
-                              <div style={{ fontSize: "15px", fontWeight: "700", color: "#dc2626" }}>{sb.failed}</div>
+                            <div style={{ background: "#fff", padding: "8px", borderRadius: "8px", border: "1px solid var(--sunken)" }}>
+                              <div style={{ fontSize: "12px", color: "var(--red)" }}>Failed</div>
+                              <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--red)" }}>{sb.failed}</div>
                             </div>
                           </div>
 
-                          <div style={{ width: "100%", height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
-                            <div style={{ width: `${rate}%`, height: "100%", background: "#10b981", borderRadius: "3px" }} />
+                          <div style={{ width: "100%", height: "6px", background: "var(--line)", borderRadius: "3px", overflow: "hidden" }}>
+                            <div style={{ width: `${rate}%`, height: "100%", background: "var(--green)", borderRadius: "3px" }} />
                           </div>
                         </div>
                       );
@@ -1061,22 +1062,22 @@ export default function CampaignDetailPage() {
 
             {/* Right Column: Template Preview */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "4px" }}>Message Template</h3>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "16px" }}>Preview of dispatched template</p>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "16px" }}>What people received.</p>
 
                 <div style={{ backgroundColor: "#efeae2", padding: "16px", borderRadius: "12px", backgroundImage: "radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px)", backgroundSize: "16px 16px" }}>
-                  <div style={{ background: "white", padding: "12px", borderRadius: "8px", borderTopLeftRadius: "0", boxShadow: "0 1px 2px rgba(0,0,0,0.1)", fontSize: "14px" }}>
+                  <div style={{ background: "white", padding: "12px", borderRadius: "8px", borderTopLeftRadius: "0", boxShadow: "var(--shadow-sm)", fontSize: "14.5px" }}>
                     {template ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                         {header && header.format === "IMAGE" && (
                           campaignMediaUrl ? (
-                            <div style={{ width: "100%", background: "#f1f5f9", borderRadius: "8px", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            <div style={{ width: "100%", background: "var(--sunken)", borderRadius: "8px", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
                               <img src={campaignMediaUrl} alt="Campaign Header" style={{ width: "100%", height: "auto", maxHeight: "320px", objectFit: "contain", display: "block", borderRadius: "8px" }} />
                             </div>
                           ) : (
                             <div style={{ background: "rgba(0,0,0,0.05)", borderRadius: "8px", padding: "12px", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100px" }}>
-                              <span style={{ fontSize: "24px", color: "#aaa" }}>📷</span>
+                              <span style={{ fontSize: "24px", color: "var(--ink-3)" }}>📷</span>
                             </div>
                           )
                         )}
@@ -1085,24 +1086,24 @@ export default function CampaignDetailPage() {
                             <video src={campaignMediaUrl} controls style={{ width: "100%", maxHeight: "240px", borderRadius: "8px" }} />
                           ) : (
                             <div style={{ background: "rgba(0,0,0,0.05)", borderRadius: "8px", padding: "12px", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100px" }}>
-                              <span style={{ fontSize: "24px", color: "#aaa" }}>🎥</span>
+                              <span style={{ fontSize: "24px", color: "var(--ink-3)" }}>🎥</span>
                             </div>
                           )
                         )}
                         {header && header.format === "DOCUMENT" && (
                           <div style={{ background: "rgba(0,0,0,0.05)", borderRadius: "8px", padding: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
                             <span style={{ fontSize: "24px" }}>📄</span>
-                            <span style={{ fontSize: "13px", color: "var(--text-primary)" }}>{campaignMediaUrl ? campaignMediaUrl.split("/").pop() : "Document"}</span>
+                            <span style={{ fontSize: "13.5px", color: "var(--text-primary)" }}>{campaignMediaUrl ? campaignMediaUrl.split("/").pop() : "Document"}</span>
                           </div>
                         )}
                         {header && header.format === "TEXT" && <div style={{ fontWeight: 600, fontSize: "15px" }}>{header.text}</div>}
                         {body && <div style={{ whiteSpace: "pre-wrap", color: "var(--text-primary)" }}>{body.text.replace(/\{\{\d+\}\}/g, "___")}</div>}
-                        {footer && <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>{footer.text}</div>}
+                        {footer && <div style={{ fontSize: "12.5px", color: "var(--text-muted)", marginTop: "4px" }}>{footer.text}</div>}
                         {buttonsComp?.buttons && buttonsComp.buttons.length > 0 && (
-                          <div style={{ borderTop: "1px solid #f0f2f5", marginTop: "6px", paddingTop: "6px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                          <div style={{ borderTop: "1px solid var(--sunken)", marginTop: "6px", paddingTop: "6px", display: "flex", flexDirection: "column", gap: "4px" }}>
                             {buttonsComp.buttons.map((btn, idx) => (
-                              <div key={idx} style={{ padding: "8px 10px", textAlign: "center", color: "#00a884", fontSize: "13px", fontWeight: "500", background: "#f8fafc", borderRadius: "6px" }}>
-                                {btn.type === "URL" ? "🔗 " : btn.type === "PHONE_NUMBER" ? "📞 " : "↩️ "}
+                              <div key={idx} style={{ padding: "8px 10px", textAlign: "center", color: "#00a884", fontSize: "13.5px", fontWeight: "500", background: "var(--canvas)", borderRadius: "6px" }}>
+                                {btn.type === "URL" ? "" : btn.type === "PHONE_NUMBER" ? "" : "↩"}
                                 {btn.text}
                               </div>
                             ))}
@@ -1111,7 +1112,7 @@ export default function CampaignDetailPage() {
                       </div>
                     ) : (
                       <>
-                        <div style={{ color: "var(--text-muted)", fontSize: "12px", marginBottom: "8px", borderBottom: "1px solid #eee", paddingBottom: "8px", display: "flex", gap: "6px", alignItems: "center" }}>
+                        <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginBottom: "8px", borderBottom: "1px solid var(--line)", paddingBottom: "8px", display: "flex", gap: "6px", alignItems: "center" }}>
                           <Activity size={12} /> This is a preview. The actual message may appear differently.
                         </div>
                         <div style={{ fontWeight: "600", color: "var(--text-secondary)", marginBottom: "8px" }}>Template: {campaign.template_name}</div>
@@ -1127,12 +1128,12 @@ export default function CampaignDetailPage() {
 
         {/* MESSAGES TAB */}
         {activeTab === "messages" && (
-          <div className="ui-card" style={{ padding: 0, overflow: "hidden", border: "none", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+          <div className="ui-card" style={{ padding: 0, overflow: "hidden", border: "none", boxShadow: "var(--shadow-sm)" }}>
             {/* Header with Title and Dropdown */}
             <div style={{ padding: "16px 24px", borderBottom: "1px solid var(--border-color)", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", flexWrap: "wrap", gap: "12px" }}>
               <div>
                 <h3 style={{ fontSize: "16px", fontWeight: "600", margin: 0 }}>Recipient Messages</h3>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
                   Showing {filteredRecipients.length} of {totalContacts} recipients
                 </p>
               </div>
@@ -1151,37 +1152,37 @@ export default function CampaignDetailPage() {
                   <option value="read">Read ({categoryCounts.read})</option>
                   <option value="failed">All Failures ({failedCount})</option>
                   {categoryCounts["not-on-whatsapp"] > 0 && (
-                    <option value="not-on-whatsapp">❌ Not on WhatsApp ({categoryCounts["not-on-whatsapp"]})</option>
+                    <option value="not-on-whatsapp">Not on WhatsApp ({categoryCounts["not-on-whatsapp"]})</option>
                   )}
                   {categoryCounts["spam-filtered"] > 0 && (
-                    <option value="spam-filtered">🚫 Spam / Blocked ({categoryCounts["spam-filtered"]})</option>
+                    <option value="spam-filtered">Spam / Blocked ({categoryCounts["spam-filtered"]})</option>
                   )}
                   {categoryCounts["rate-limit"] > 0 && (
-                    <option value="rate-limit">⚡ Rate Limit / Meta Errors ({categoryCounts["rate-limit"]})</option>
+                    <option value="rate-limit">Rate Limit / Meta Errors ({categoryCounts["rate-limit"]})</option>
                   )}
                   {categoryCounts["template-mismatch"] > 0 && (
-                    <option value="template-mismatch">⚠️ Template Errors ({categoryCounts["template-mismatch"]})</option>
+                    <option value="template-mismatch">Template Errors ({categoryCounts["template-mismatch"]})</option>
                   )}
                   {categoryCounts["other-failed"] > 0 && (
-                    <option value="other-failed">⚠️ Other Failures ({categoryCounts["other-failed"]})</option>
+                    <option value="other-failed">Other Failures ({categoryCounts["other-failed"]})</option>
                   )}
                 </select>
               </div>
             </div>
 
             {/* Quick Filter Status Badges Bar */}
-            <div style={{ padding: "12px 24px", background: "#f8fafc", borderBottom: "1px solid var(--border-color)", display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: "12px", fontWeight: "600", color: "#64748b", marginRight: "4px" }}>Filter by:</span>
+            <div style={{ padding: "12px 24px", background: "var(--canvas)", borderBottom: "1px solid var(--border-color)", display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: "12.5px", fontWeight: "600", color: "var(--ink-3)", marginRight: "4px" }}>Filter by:</span>
 
               <button
                 onClick={() => setFilter("all")}
                 style={{
                   padding: "5px 12px",
                   borderRadius: "20px",
-                  fontSize: "12px",
+                  fontSize: "12.5px",
                   fontWeight: filter === "all" ? "700" : "500",
-                  background: filter === "all" ? "#1e293b" : "#fff",
-                  color: filter === "all" ? "#fff" : "#475569",
+                  background: filter === "all" ? "var(--ink)" : "#fff",
+                  color: filter === "all" ? "#fff" : "var(--ink-2)",
                   border: "1px solid var(--border-color)",
                   cursor: "pointer",
                   display: "inline-flex",
@@ -1197,11 +1198,11 @@ export default function CampaignDetailPage() {
                 style={{
                   padding: "5px 12px",
                   borderRadius: "20px",
-                  fontSize: "12px",
+                  fontSize: "12.5px",
                   fontWeight: filter === "read" ? "700" : "500",
-                  background: filter === "read" ? "#0284c7" : "#fff",
-                  color: filter === "read" ? "#fff" : "#0284c7",
-                  border: "1px solid #bae6fd",
+                  background: filter === "read" ? "var(--royal)" : "#fff",
+                  color: filter === "read" ? "#fff" : "var(--royal)",
+                  border: "1px solid var(--royal-line)",
                   cursor: "pointer",
                   display: "inline-flex",
                   alignItems: "center",
@@ -1216,11 +1217,11 @@ export default function CampaignDetailPage() {
                 style={{
                   padding: "5px 12px",
                   borderRadius: "20px",
-                  fontSize: "12px",
+                  fontSize: "12.5px",
                   fontWeight: filter === "delivered" ? "700" : "500",
-                  background: filter === "delivered" ? "#059669" : "#fff",
-                  color: filter === "delivered" ? "#fff" : "#059669",
-                  border: "1px solid #a7f3d0",
+                  background: filter === "delivered" ? "var(--green)" : "#fff",
+                  color: filter === "delivered" ? "#fff" : "var(--green)",
+                  border: "1px solid var(--green-line)",
                   cursor: "pointer",
                   display: "inline-flex",
                   alignItems: "center",
@@ -1236,11 +1237,11 @@ export default function CampaignDetailPage() {
                   style={{
                     padding: "5px 12px",
                     borderRadius: "20px",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                     fontWeight: filter === "not-on-whatsapp" ? "700" : "600",
-                    background: filter === "not-on-whatsapp" ? "#ef4444" : "#fef2f2",
-                    color: filter === "not-on-whatsapp" ? "#fff" : "#ef4444",
-                    border: "1px solid #fecaca",
+                    background: filter === "not-on-whatsapp" ? "var(--red)" : "var(--red-soft)",
+                    color: filter === "not-on-whatsapp" ? "#fff" : "var(--red)",
+                    border: "1px solid var(--red-line)",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -1257,11 +1258,11 @@ export default function CampaignDetailPage() {
                   style={{
                     padding: "5px 12px",
                     borderRadius: "20px",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                     fontWeight: filter === "spam-filtered" ? "700" : "600",
-                    background: filter === "spam-filtered" ? "#dc2626" : "#fee2e2",
-                    color: filter === "spam-filtered" ? "#fff" : "#dc2626",
-                    border: "1px solid #fca5a5",
+                    background: filter === "spam-filtered" ? "var(--red)" : "var(--red-soft)",
+                    color: filter === "spam-filtered" ? "#fff" : "var(--red)",
+                    border: "1px solid var(--red-line)",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -1278,11 +1279,11 @@ export default function CampaignDetailPage() {
                   style={{
                     padding: "5px 12px",
                     borderRadius: "20px",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                     fontWeight: filter === "rate-limit" ? "700" : "600",
-                    background: filter === "rate-limit" ? "#d97706" : "#fef3c7",
-                    color: filter === "rate-limit" ? "#fff" : "#d97706",
-                    border: "1px solid #fde68a",
+                    background: filter === "rate-limit" ? "var(--gold)" : "var(--gold-soft)",
+                    color: filter === "rate-limit" ? "#fff" : "var(--gold)",
+                    border: "1px solid var(--gold-line)",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -1299,11 +1300,11 @@ export default function CampaignDetailPage() {
                   style={{
                     padding: "5px 12px",
                     borderRadius: "20px",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                     fontWeight: filter === "template-mismatch" ? "700" : "600",
-                    background: filter === "template-mismatch" ? "#b45309" : "#fef3c7",
-                    color: filter === "template-mismatch" ? "#fff" : "#b45309",
-                    border: "1px solid #fde68a",
+                    background: filter === "template-mismatch" ? "var(--gold)" : "var(--gold-soft)",
+                    color: filter === "template-mismatch" ? "#fff" : "var(--gold)",
+                    border: "1px solid var(--gold-line)",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -1320,11 +1321,11 @@ export default function CampaignDetailPage() {
                   style={{
                     padding: "5px 12px",
                     borderRadius: "20px",
-                    fontSize: "12px",
+                    fontSize: "12.5px",
                     fontWeight: filter === "other-failed" ? "700" : "600",
-                    background: filter === "other-failed" ? "#475569" : "#f1f5f9",
-                    color: filter === "other-failed" ? "#fff" : "#475569",
-                    border: "1px solid #cbd5e1",
+                    background: filter === "other-failed" ? "var(--ink-2)" : "var(--sunken)",
+                    color: filter === "other-failed" ? "#fff" : "var(--ink-2)",
+                    border: "1px solid var(--line-strong)",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
@@ -1341,12 +1342,12 @@ export default function CampaignDetailPage() {
               <table style={{ width: "100%", minWidth: "640px", borderCollapse: "collapse", textAlign: "left" }}>
                 <thead style={{ background: "var(--bg-tertiary)", position: "sticky", top: 0, zIndex: 1 }}>
                   <tr>
-                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12px", textTransform: "uppercase" }}>Recipient</th>
-                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12px", textTransform: "uppercase" }}>Sender Number</th>
-                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12px", textTransform: "uppercase" }}>Status</th>
-                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12px", textTransform: "uppercase" }}>Reason / Error</th>
-                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12px", textTransform: "uppercase" }}>Time</th>
-                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", textAlign: "right" }}>Action</th>
+                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12.5px" }}>Recipient</th>
+                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12.5px" }}>Sender Number</th>
+                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12.5px" }}>Status</th>
+                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12.5px" }}>Reason / Error</th>
+                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12.5px" }}>Time</th>
+                    <th style={{ padding: "14px 20px", color: "var(--text-secondary)", fontWeight: 600, fontSize: "12.5px", textAlign: "right" }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1358,21 +1359,21 @@ export default function CampaignDetailPage() {
                       return (
                         <tr key={r.id} style={{ borderBottom: i === filteredRecipients.length - 1 ? "none" : "1px solid var(--border-color)" }}>
                           <td style={{ padding: "14px 20px" }}>
-                            <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14px" }}>{r.name || "Unknown Contact"}</div>
-                            <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "2px" }}>+{r.phone_number}</div>
+                            <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14.5px" }}>{r.name || "Unknown Contact"}</div>
+                            <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "2px" }}>+{r.phone_number}</div>
                           </td>
-                          <td style={{ padding: "14px 20px", fontSize: "12px" }}>
-                            <span style={{ fontWeight: 600, color: "#334155", background: "#f1f5f9", padding: "3px 8px", borderRadius: "6px", display: "inline-block" }}>
+                          <td style={{ padding: "14px 20px", fontSize: "12.5px" }}>
+                            <span style={{ fontWeight: 600, color: "var(--ink-2)", background: "var(--sunken)", padding: "3px 8px", borderRadius: "6px", display: "inline-block" }}>
                               {r.sender_phone_number || campaign.sender_phone_number || "Default"}
                             </span>
                           </td>
-                          <td style={{ padding: "14px 20px", fontSize: "13px" }}>
+                          <td style={{ padding: "14px 20px", fontSize: "13.5px" }}>
                             {getStatusBadge(r.status, r.error_message)}
                           </td>
-                          <td style={{ padding: "14px 20px", color: isFailed ? "#dc2626" : "var(--text-muted)", fontSize: "12px", maxWidth: "260px" }}>
+                          <td style={{ padding: "14px 20px", color: isFailed ? "var(--red)" : "var(--text-muted)", fontSize: "12.5px", maxWidth: "260px" }}>
                             {r.error_message || (isFailed ? "Meta dispatch failure" : "—")}
                           </td>
-                          <td style={{ padding: "14px 20px", color: "var(--text-muted)", fontSize: "13px" }}>
+                          <td style={{ padding: "14px 20px", color: "var(--text-muted)", fontSize: "13.5px" }}>
                             {format(new Date(r.timestamp), "MMM d, h:mm a")}
                           </td>
                           <td style={{ padding: "14px 20px", textAlign: "right" }}>
@@ -1383,11 +1384,11 @@ export default function CampaignDetailPage() {
                                 className="btn-secondary"
                                 style={{
                                   padding: "5px 10px",
-                                  fontSize: "12px",
+                                  fontSize: "12.5px",
                                   fontWeight: "600",
-                                  color: "#dc2626",
-                                  borderColor: "#fca5a5",
-                                  background: "#fef2f2",
+                                  color: "var(--red)",
+                                  borderColor: "var(--red-line)",
+                                  background: "var(--red-soft)",
                                   display: "inline-flex",
                                   alignItems: "center",
                                   gap: "4px"
@@ -1420,46 +1421,46 @@ export default function CampaignDetailPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "24px" }}>
             {/* Left Column: Key Metrics & Funnel */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "16px" }}>Performance Insights</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "16px" }}>
-                  <div style={{ padding: "16px", background: "#f8fafc", borderRadius: "8px" }}>
-                    <div style={{ color: "var(--text-secondary)", fontSize: "13px", fontWeight: "500", marginBottom: "4px" }}>Average Time to Read</div>
-                    <div style={{ fontSize: "24px", fontWeight: "bold", color: "var(--accent)" }}>{analyticsData.avgReadTimeText}</div>
-                    <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "4px" }}>Based on {analyticsData.validReadCount} read receipts</div>
+                  <div style={{ padding: "16px", background: "var(--canvas)", borderRadius: "8px" }}>
+                    <div style={{ color: "var(--text-secondary)", fontSize: "13.5px", fontWeight: "500", marginBottom: "4px" }}>Average Time to Read</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "var(--accent)" }}>{analyticsData.avgReadTimeText}</div>
+                    <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Based on {analyticsData.validReadCount} read receipts</div>
                   </div>
-                  <div style={{ padding: "16px", background: "#f8fafc", borderRadius: "8px" }}>
-                    <div style={{ color: "var(--text-secondary)", fontSize: "13px", fontWeight: "500", marginBottom: "4px" }}>Failure Rate</div>
-                    <div style={{ fontSize: "24px", fontWeight: "bold", color: "var(--status-failed)" }}>
+                  <div style={{ padding: "16px", background: "var(--canvas)", borderRadius: "8px" }}>
+                    <div style={{ color: "var(--text-secondary)", fontSize: "13.5px", fontWeight: "500", marginBottom: "4px" }}>Failure Rate</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "var(--status-failed)" }}>
                       {totalContacts > 0 ? ((failedCount / totalContacts) * 100).toFixed(1) : "0.0"}%
                     </div>
-                    <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "4px" }}>{failedCount} undelivered of {totalContacts} total</div>
+                    <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>{failedCount} undelivered of {totalContacts} total</div>
                   </div>
                 </div>
               </div>
 
-              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "16px" }}>Engagement Funnel</h3>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", minHeight: "160px", padding: "12px 20px 0" }}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", width: "60px" }}>
-                    <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "bold" }}>{totalContacts}</div>
-                    <div style={{ width: "100%", height: "100px", background: "#64748b", borderRadius: "4px 4px 0 0" }}></div>
-                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Targeted</div>
+                    <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: 700 }}>{totalContacts}</div>
+                    <div style={{ width: "100%", height: "100px", background: "var(--ink-3)", borderRadius: "4px 4px 0 0" }}></div>
+                    <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>Targeted</div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", width: "60px" }}>
-                    <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "bold" }}>{sentCount}</div>
-                    <div style={{ width: "100%", height: `${totalContacts > 0 ? Math.max((sentCount / totalContacts) * 100, sentCount > 0 ? 4 : 0) : 0}px`, background: "#a855f7", borderRadius: "4px 4px 0 0" }}></div>
-                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Sent</div>
+                    <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: 700 }}>{sentCount}</div>
+                    <div style={{ width: "100%", height: `${totalContacts > 0 ? Math.max((sentCount / totalContacts) * 100, sentCount > 0 ? 4 : 0) : 0}px`, background: "var(--plum)", borderRadius: "4px 4px 0 0" }}></div>
+                    <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>Sent</div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", width: "60px" }}>
-                    <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "bold" }}>{deliveredCount}</div>
-                    <div style={{ width: "100%", height: `${totalContacts > 0 ? Math.max((deliveredCount / totalContacts) * 100, deliveredCount > 0 ? 4 : 0) : 0}px`, background: "#22c55e", borderRadius: "4px 4px 0 0" }}></div>
-                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Delivered</div>
+                    <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: 700 }}>{deliveredCount}</div>
+                    <div style={{ width: "100%", height: `${totalContacts > 0 ? Math.max((deliveredCount / totalContacts) * 100, deliveredCount > 0 ? 4 : 0) : 0}px`, background: "var(--green)", borderRadius: "4px 4px 0 0" }}></div>
+                    <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>Delivered</div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", width: "60px" }}>
-                    <div style={{ color: "var(--text-secondary)", fontSize: "14px", fontWeight: "bold" }}>{readCount}</div>
-                    <div style={{ width: "100%", height: `${totalContacts > 0 ? Math.max((readCount / totalContacts) * 100, readCount > 0 ? 4 : 0) : 0}px`, background: "#3b82f6", borderRadius: "4px 4px 0 0" }}></div>
-                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Read</div>
+                    <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: 700 }}>{readCount}</div>
+                    <div style={{ width: "100%", height: `${totalContacts > 0 ? Math.max((readCount / totalContacts) * 100, readCount > 0 ? 4 : 0) : 0}px`, background: "var(--royal)", borderRadius: "4px 4px 0 0" }}></div>
+                    <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>Read</div>
                   </div>
                 </div>
               </div>
@@ -1467,32 +1468,32 @@ export default function CampaignDetailPage() {
 
             {/* Right Column: Error Breakdown by Category with Quick Resend */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)", height: "100%" }}>
+              <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)", height: "100%" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
                   <h3 style={{ fontSize: "16px", fontWeight: "600", margin: 0 }}>Categorized Error Analysis</h3>
                         {failedCount > 0 && (
-                    <span style={{ background: "#fee2e2", color: "#dc2626", fontSize: "12px", fontWeight: "700", padding: "2px 8px", borderRadius: "10px" }}>
+                    <span style={{ background: "var(--red-soft)", color: "var(--red)", fontSize: "12.5px", fontWeight: "700", padding: "2px 8px", borderRadius: "10px" }}>
                       {failedCount} Total Failures
                     </span>
                   )}
                 </div>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "16px" }}>
+                <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "16px" }}>
                   Delivery failures categorized by Meta Cloud API error codes
                 </p>
 
                 {analyticsData.activeErrorCategories.length > 0 ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                     {analyticsData.activeErrorCategories.map((item) => (
-                      <div key={item.key} style={{ padding: "14px", border: "1px solid var(--border-color)", borderRadius: "8px", background: "#f8fafc" }}>
+                      <div key={item.key} style={{ padding: "14px", border: "1px solid var(--border-color)", borderRadius: "8px", background: "var(--canvas)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "6px" }}>
-                          <span style={{ fontWeight: "700", color: item.color, fontSize: "14px" }}>
+                          <span style={{ fontWeight: "700", color: item.color, fontSize: "14.5px" }}>
                             {item.label} ({item.count})
                           </span>
-                          <span style={{ fontSize: "12px", color: "var(--text-muted)", background: "#fff", padding: "2px 8px", borderRadius: "12px", border: "1px solid var(--border-color)", fontWeight: "600" }}>
+                          <span style={{ fontSize: "12.5px", color: "var(--text-muted)", background: "#fff", padding: "2px 8px", borderRadius: "12px", border: "1px solid var(--border-color)", fontWeight: "600" }}>
                             {Math.round((item.count / failedCount) * 100)}% of failures
                           </span>
                         </div>
-                        <div style={{ color: "var(--text-secondary)", fontSize: "13px", lineHeight: "1.4", marginBottom: "10px" }}>
+                        <div style={{ color: "var(--text-secondary)", fontSize: "13.5px", lineHeight: "1.4", marginBottom: "10px" }}>
                           {item.sample}
                         </div>
                         <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
@@ -1502,7 +1503,7 @@ export default function CampaignDetailPage() {
                               setActiveTab("messages");
                             }}
                             className="btn-secondary"
-                            style={{ padding: "4px 10px", fontSize: "12px", background: "#fff" }}
+                            style={{ padding: "4px 10px", fontSize: "12.5px", background: "#fff" }}
                           >
                             View Recipients ({item.count})
                           </button>
@@ -1510,7 +1511,7 @@ export default function CampaignDetailPage() {
                             onClick={() => handleRetry(item.key)}
                             disabled={retrying}
                             className="btn-primary"
-                            style={{ padding: "4px 10px", fontSize: "12px", background: item.color, borderColor: item.color }}
+                            style={{ padding: "4px 10px", fontSize: "12.5px", background: item.color, borderColor: item.color }}
                           >
                             <RotateCw size={12} className={retrying ? "animate-spin" : ""} style={{ marginRight: "4px" }} />
                             Resend Category
@@ -1521,9 +1522,9 @@ export default function CampaignDetailPage() {
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 0", color: "var(--text-muted)" }}>
-                    <CheckCircle2 size={32} color="#22c55e" style={{ opacity: 0.5, marginBottom: "12px" }} />
-                    <p style={{ fontSize: "14px", fontWeight: "500" }}>No delivery failures</p>
-                    <p style={{ fontSize: "13px" }}>All messages were processed successfully via the Meta API.</p>
+                    <CheckCircle2 size={32} color="var(--green)" style={{ opacity: 0.5, marginBottom: "12px" }} />
+                    <p style={{ fontSize: "14.5px", fontWeight: "500" }}>No delivery failures</p>
+                    <p style={{ fontSize: "13.5px" }}>All messages were processed successfully via the Meta API.</p>
                   </div>
                 )}
               </div>

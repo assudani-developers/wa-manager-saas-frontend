@@ -8,6 +8,8 @@ export const getSocket = () => {
   if (!socket) {
     socket = io(SOCKET_URL, {
       transports: ["websocket", "polling"],
+      // Read on every (re)connect, so a new login is always used
+      auth: (cb) => cb({ token: localStorage.getItem("token") }),
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
@@ -16,16 +18,16 @@ export const getSocket = () => {
       timeout: 20000,
     });
 
-    socket.on("connect", () => {
-      console.log("🔌 Connected to WebSocket server");
-    });
-
-    socket.on("disconnect", () => {
-      console.log("🔌 Disconnected from WebSocket server");
-    });
-
+    // The server refuses sockets without a valid login; it is not a network problem, so retry gently
     socket.on("connect_error", (err) => {
-      console.warn("⚠️ WebSocket connection error:", err.message);
+      if (err.message === "unauthorized" && localStorage.getItem("token")) {
+        setTimeout(() => socket && !socket.connected && socket.connect(), 15000);
+      }
+    });
+    socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect" && localStorage.getItem("token")) {
+        setTimeout(() => socket && !socket.connected && socket.connect(), 3000);
+      }
     });
   }
 

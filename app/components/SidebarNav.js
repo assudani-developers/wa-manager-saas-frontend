@@ -8,7 +8,6 @@ import {
   Megaphone,
   Activity,
   Users,
-  Reply,
   Settings,
   Image as ImageIcon,
   LayoutTemplate,
@@ -16,20 +15,24 @@ import {
   LayoutDashboard,
   ShieldCheck,
   Wallet,
+  Menu,
 } from "lucide-react";
 import AccountHealthModal from "./AccountHealthModal";
 import BrandLogo from "./BrandLogo";
 import { getSocket } from "../lib/socket";
 import { getMe } from "../lib/api";
+import { clearSession, isMessageForWorkspace } from "../lib/session";
 
 export default function SidebarNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
   const [isMasterAdmin, setIsMasterAdmin] = useState(false);
   const [hasNewChat, setHasNewChat] = useState(false);
   const [isCampaignActive, setIsCampaignActive] = useState(false);
   const [hasWalletUpdate, setHasWalletUpdate] = useState(false);
+  const [account, setAccount] = useState(null);
   const [showBilling, setShowBilling] = useState(() => {
     if (typeof window !== "undefined") {
       try {
@@ -51,20 +54,7 @@ export default function SidebarNav() {
     const socket = getSocket();
 
     const handleNewMessage = (msg) => {
-      // Multi-tenant check: ignore notifications for other clients' messages
-      try {
-        const userStr = typeof window !== "undefined" ? localStorage.getItem("user") : null;
-        const role = typeof window !== "undefined" ? localStorage.getItem("user_role") : null;
-        const user = userStr ? JSON.parse(userStr) : null;
-        const currentUserId = user?.id;
-        const activeClientId = typeof window !== "undefined" ? localStorage.getItem("active_client_id") : null;
-        const isMaster = (role === "master_admin" || user?.role === "master_admin" || user?.username?.toLowerCase() === "piyushassudani") && !activeClientId;
-
-        if (!isMaster && msg.contact_user_id && currentUserId && msg.contact_user_id !== currentUserId) {
-          return;
-        }
-      } catch (e) {}
-
+      if (!isMessageForWorkspace(msg)) return;
       if (pathname !== "/chat" && msg.direction === "inbound") {
         setHasNewChat(true);
       }
@@ -84,7 +74,7 @@ export default function SidebarNav() {
       try {
         const userStr = typeof window !== "undefined" ? localStorage.getItem("user") : null;
         const user = userStr ? JSON.parse(userStr) : null;
-        if (user && (user.id === data.user_id || data.user_id === "*")) {
+        if (user && [user.id, user.parent_client_id].includes(data.user_id)) {
           user.show_billing = data.show_billing;
           localStorage.setItem("user", JSON.stringify(user));
           setShowBilling(data.show_billing);
@@ -116,6 +106,7 @@ export default function SidebarNav() {
         const user = userStr ? JSON.parse(userStr) : null;
         const isMaster = role === "master_admin" || user?.role === "master_admin" || user?.username?.toLowerCase() === "piyushassudani";
         setIsMasterAdmin(isMaster);
+        setAccount(user);
 
         if (!isMaster) {
           if (user && user.show_billing === false) {
@@ -179,228 +170,144 @@ export default function SidebarNav() {
     };
   }, [pathname]);
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/privacy") {
     return null;
   }
 
-  const navItems = [
-    ...(isMasterAdmin ? [{ href: "/users", icon: ShieldCheck, label: "Client Accounts" }] : []),
-    { href: "/chat", icon: MessageCircle, label: "Live Chat" },
-    { href: "/dashboard", icon: LayoutDashboard, label: "Analytics" },
-    ...(isMasterAdmin || showBilling ? [{ href: "/billing", icon: Wallet, label: "Message Funds & Billing" }] : []),
-    // { href: "/replies", icon: Reply, label: "All Replies" }, // Hidden per request (code preserved)
-    { href: "/contacts", icon: Users, label: "Contact Lists" },
-    { href: "/campaigns", icon: Megaphone, label: "Campaigns" },
-    { href: "/media", icon: ImageIcon, label: "Media Library" },
-    { href: "/templates", icon: LayoutTemplate, label: "Templates" },
-  ];
+  const isMasterItem = isMasterAdmin ? [{ href: "/users", icon: ShieldCheck, label: "Clients" }] : [];
+  const billingItem = isMasterAdmin || showBilling ? [{ href: "/billing", icon: Wallet, label: "Wallet", dot: hasWalletUpdate }] : [];
+  const chatItem = { href: "/chat", icon: MessageCircle, label: "Chats", dot: hasNewChat };
+  const campaignItem = { href: "/campaigns", icon: Megaphone, label: "Campaigns", dot: isCampaignActive };
 
-  const mobileNavItems = [
-    ...(isMasterAdmin ? [{ href: "/users", icon: ShieldCheck, label: "Clients" }] : []),
-    { href: "/chat", icon: MessageCircle, label: "Chat" },
-    ...(isMasterAdmin || showBilling ? [{ href: "/billing", icon: Wallet, label: "Billing" }] : []),
-    { href: "/dashboard", icon: LayoutDashboard, label: "Stats" },
+  const navItems = [
+    { href: "/dashboard", icon: LayoutDashboard, label: "Overview" },
+    chatItem,
+    campaignItem,
     { href: "/contacts", icon: Users, label: "Contacts" },
-    { href: "/campaigns", icon: Megaphone, label: "Campaigns" },
     { href: "/templates", icon: LayoutTemplate, label: "Templates" },
+    { href: "/media", icon: ImageIcon, label: "Media" },
+    ...billingItem,
+    ...isMasterItem,
     { href: "/settings", icon: Settings, label: "Settings" },
   ];
 
+  // Four everyday places on the phone bar; the rest are one tap away in the menu
+  const mobileMain = [navItems[0], chatItem, campaignItem, navItems[3]];
+  const mobileMore = navItems.filter((item) => !mobileMain.includes(item));
+
+  const isActive = (href) => pathname === href || pathname?.startsWith(`${href}/`);
+
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    router.push("/login");
+    clearSession();
+    router.replace("/login");
+  };
+
+  const openHealth = () => {
+    setIsMenuOpen(false);
+    setIsHealthModalOpen(true);
   };
 
   return (
     <>
-      {/* Mobile Top Header (<= 768px) */}
       <header className="mobile-header">
-        <Link href="/chat" style={{ textDecoration: "none", display: "flex", alignItems: "center" }}>
-          <BrandLogo size={32} showText />
+        <Link href="/dashboard" style={{ textDecoration: "none" }}>
+          <BrandLogo size={34} showText />
         </Link>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <button
-            type="button"
-            onClick={() => setIsHealthModalOpen(true)}
-            title="Meta Health"
-            style={{
-              background: "rgba(16, 185, 129, 0.12)",
-              border: "1px solid rgba(16, 185, 129, 0.25)",
-              borderRadius: "8px",
-              padding: "6px 10px",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              color: "#059669",
-              cursor: "pointer",
-              fontSize: "12px",
-              fontWeight: 600,
-            }}
-          >
-            <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", boxShadow: "0 0 6px #10b981" }} />
-            <Activity size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign Out"
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--text-muted)",
-              cursor: "pointer",
-              padding: "6px",
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <LogOut size={18} />
-          </button>
-        </div>
       </header>
 
-      {/* Desktop Vertical Sidebar (> 768px) */}
-      <nav className="sidebar-nav">
-        {/* Brand Mark */}
-        <Link href="/chat" style={{ textDecoration: "none", marginBottom: "16px" }} title="Assudani WA Automations">
-          <BrandLogo size={42} iconOnly />
+      <nav className="sidebar-nav" aria-label="Main">
+        <Link href="/dashboard" className="sidebar-brand">
+          <BrandLogo size={42} showText />
         </Link>
 
-        {/* Primary Navigation Icons */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px", width: "100%", alignItems: "center" }}>
-          {navItems.map((item) => {
-            const isActive =
-              pathname === item.href || pathname?.startsWith(item.href + "/");
-            return (
-              <Link key={item.href} href={item.href} title={item.label} style={{ textDecoration: "none", outline: "none" }}>
-                <div className={`nav-item ${isActive ? "active" : ""}`} style={{ outline: "none", position: "relative" }}>
-                  <item.icon size={21} strokeWidth={isActive ? 2.4 : 2} />
-                  {item.href === "/chat" && hasNewChat && (
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        right: "8px",
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "50%",
-                        background: "#3b82f6",
-                        boxShadow: "0 0 6px #3b82f6",
-                      }}
-                    />
-                  )}
-                  {item.href === "/campaigns" && isCampaignActive && (
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        right: "8px",
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "50%",
-                        background: "#a855f7",
-                        boxShadow: "0 0 6px #a855f7",
-                      }}
-                    />
-                  )}
-                  {item.href === "/billing" && hasWalletUpdate && (
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        right: "8px",
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "50%",
-                        background: "#10b981",
-                        boxShadow: "0 0 6px #10b981",
-                      }}
-                    />
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Settings */}
-        <div style={{ width: "100%", display: "flex", justifyContent: "center", marginTop: "6px" }}>
-          <Link href="/settings" title="Settings" style={{ textDecoration: "none", outline: "none" }}>
-            <div className={`nav-item ${pathname === "/settings" ? "active" : ""}`} style={{ outline: "none" }}>
-              <Settings size={21} strokeWidth={pathname === "/settings" ? 2.4 : 2} />
-            </div>
-          </Link>
+        <div className="nav-group">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              title={item.label}
+              className={`nav-item ${isActive(item.href) ? "active" : ""}`}
+              aria-current={isActive(item.href) ? "page" : undefined}
+            >
+              <item.icon size={19} strokeWidth={1.9} />
+              <span className="nav-label">{item.label}</span>
+              {item.dot && <span className="nav-dot" role="status" aria-label="New activity" />}
+            </Link>
+          ))}
         </div>
 
         <div className="nav-spacer" />
 
-        {/* Account Health Trigger */}
-        <div
-          className="nav-item"
-          title="Meta Cloud Health"
-          onClick={() => setIsHealthModalOpen(true)}
-          style={{ cursor: "pointer", position: "relative", outline: "none" }}
-        >
-          <Activity size={20} />
-          <span
-            style={{
-              position: "absolute",
-              top: "10px",
-              right: "10px",
-              width: "8px",
-              height: "8px",
-              borderRadius: "50%",
-              background: "#10b981",
-              boxShadow: "0 0 6px #10b981",
-            }}
-          />
+        <div className="nav-group">
+          <button type="button" className="nav-item" title="Number status" onClick={openHealth}>
+            <Activity size={19} strokeWidth={1.9} />
+            <span className="nav-label">Number status</span>
+          </button>
+          <button type="button" className="nav-item logout-btn" title="Sign out" onClick={handleLogout}>
+            <LogOut size={19} strokeWidth={1.9} />
+            <span className="nav-label">Sign out</span>
+          </button>
         </div>
-
-        {/* Logout */}
-        <div
-          className="nav-item logout-btn"
-          title="Sign Out"
-          onClick={handleLogout}
-          style={{ cursor: "pointer", margin: "4px 0", outline: "none" }}
-        >
-          <LogOut size={20} />
-        </div>
-
-        <span className="nav-version">v2.4 Pro</span>
+        {account && (
+          <div className="nav-account">
+            <strong>{account.username}</strong>
+            {isMasterAdmin ? "Master admin" : account.parent_client_id ? "Team login" : "Workspace owner"}
+          </div>
+        )}
       </nav>
 
-      {/* Mobile Bottom Navigation Bar (<= 768px) */}
-      <nav className="mobile-bottom-nav">
-        {mobileNavItems.map((item) => {
-          const isActive =
-            pathname === item.href || pathname?.startsWith(item.href + "/");
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`mobile-nav-item ${isActive ? "active" : ""}`}
-              style={{ position: "relative" }}
-            >
-              <item.icon size={20} strokeWidth={isActive ? 2.4 : 2} />
-              {item.href === "/chat" && hasNewChat && (
-                <span style={{ position: "absolute", top: "4px", right: "calc(50% - 14px)", width: "6px", height: "6px", borderRadius: "50%", background: "#3b82f6" }} />
-              )}
-              {item.href === "/campaigns" && isCampaignActive && (
-                <span style={{ position: "absolute", top: "4px", right: "calc(50% - 14px)", width: "6px", height: "6px", borderRadius: "50%", background: "#a855f7" }} />
-              )}
-              {item.href === "/billing" && hasWalletUpdate && (
-                <span style={{ position: "absolute", top: "4px", right: "calc(50% - 14px)", width: "6px", height: "6px", borderRadius: "50%", background: "#10b981" }} />
-              )}
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+      {isMenuOpen && (
+        <div className="mobile-more" onClick={() => setIsMenuOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            {mobileMore.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-item ${isActive(item.href) ? "active" : ""}`}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <item.icon size={20} strokeWidth={1.9} />
+                {item.label}
+                {item.dot && <span className="nav-dot" />}
+              </Link>
+            ))}
+            <button type="button" className="nav-item" onClick={openHealth}>
+              <Activity size={20} strokeWidth={1.9} /> Number status
+            </button>
+            <button type="button" className="nav-item logout-btn" onClick={handleLogout}>
+              <LogOut size={20} strokeWidth={1.9} /> Sign out
+            </button>
+          </div>
+        </div>
+      )}
+
+      <nav className="mobile-bottom-nav" aria-label="Main">
+        {mobileMain.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`mobile-nav-item ${isActive(item.href) ? "active" : ""}`}
+            style={{ position: "relative" }}
+            onClick={() => setIsMenuOpen(false)}
+          >
+            <item.icon size={21} strokeWidth={1.9} />
+            {item.dot && <span className="nav-dot" style={{ position: "absolute", top: "4px", right: "calc(50% - 16px)" }} />}
+            <span>{item.label}</span>
+          </Link>
+        ))}
+        <button
+          type="button"
+          className={`mobile-nav-item ${isMenuOpen || mobileMore.some((i) => isActive(i.href)) ? "active" : ""}`}
+          aria-expanded={isMenuOpen}
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          style={{ background: "none", border: 0 }}
+        >
+          <Menu size={21} strokeWidth={1.9} />
+          <span>More</span>
+        </button>
       </nav>
 
-      <AccountHealthModal
-        isOpen={isHealthModalOpen}
-        onClose={() => setIsHealthModalOpen(false)}
-      />
+      <AccountHealthModal isOpen={isHealthModalOpen} onClose={() => setIsHealthModalOpen(false)} />
     </>
   );
 }

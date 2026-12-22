@@ -168,7 +168,7 @@ export default function UsersManagementPage() {
       password: user.raw_password || "",
       role: user.role || "client",
       parent_client_id: user.parent_client_id || "",
-      status: user.status || "active",
+      status: user.status && user.status !== "active" ? "suspended" : "active",
       whatsapp_mode: user.whatsapp_mode || "company",
       meta_phone_number_id: user.meta_phone_number_id || "",
       meta_waba_id: user.meta_waba_id || "",
@@ -223,8 +223,8 @@ export default function UsersManagementPage() {
       return;
     }
 
-    if (formData.password.length < 4) {
-      showError("Password must be at least 4 characters long.");
+    if (formData.password.trim().length < 8) {
+      showError("Password must be at least 8 characters.");
       return;
     }
 
@@ -269,7 +269,8 @@ export default function UsersManagementPage() {
         show_billing: formData.show_billing,
       };
 
-      if (formData.password.trim()) {
+      // Sent only when it was actually changed
+      if (formData.password.trim() && formData.password.trim() !== editingUser.raw_password) {
         payload.password = formData.password.trim();
       }
       if (formData.meta_access_token.trim()) {
@@ -296,7 +297,7 @@ export default function UsersManagementPage() {
     }
 
     const isConfirmed = window.confirm(
-      `Are you sure you want to permanently delete user "${user.username}"? This action cannot be undone.`
+      `Delete the login "${user.username}"? This cannot be undone. Accounts that already have data are kept safe and can only be suspended.`
     );
 
     if (!isConfirmed) return;
@@ -365,12 +366,7 @@ export default function UsersManagementPage() {
       {/* Top Header Card */}
       <div
         style={{
-          background: "#ffffff",
-          border: "1px solid rgba(226, 232, 240, 0.8)",
-          borderRadius: "16px",
-          padding: "24px 28px",
-          marginBottom: "24px",
-          boxShadow: "0 4px 20px -2px rgba(0, 34, 119, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02)",
+          marginBottom: "22px",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -379,46 +375,14 @@ export default function UsersManagementPage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <div
-            style={{
-              width: "48px",
-              height: "48px",
-              borderRadius: "14px",
-              background: "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#ffffff",
-              boxShadow: "0 8px 16px -3px rgba(0, 34, 119, 0.28)",
-            }}
-          >
-            <ShieldCheck size={26} strokeWidth={2.2} />
-          </div>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-              <h1 style={{ fontSize: "22px", fontWeight: 800, margin: 0, color: "#090d16", letterSpacing: "-0.02em" }}>
-                Client &amp; Organization Management
+              <h1 className="page-title" style={{ margin: 0 }}>
+                Clients
               </h1>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  padding: "3px 10px",
-                  borderRadius: "20px",
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  background: "rgba(16, 185, 129, 0.1)",
-                  color: "#059669",
-                  border: "1px solid rgba(16, 185, 129, 0.25)",
-                }}
-              >
-                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", boxShadow: "0 0 6px #10b981" }} />
-                Master Admin Portal
-              </span>
             </div>
-            <p style={{ margin: 0, color: "#64748b", fontSize: "13.5px" }}>
-              Manage isolated client workspaces, team sub-logins, and Meta WhatsApp Cloud API credentials
+            <p style={{ margin: 0, color: "var(--ink-3)", fontSize: "14px" }}>
+              Every client workspace, its team logins and its WhatsApp number.
             </p>
           </div>
         </div>
@@ -431,15 +395,15 @@ export default function UsersManagementPage() {
               padding: "10px 16px",
               borderRadius: "10px",
               background: "#ffffff",
-              border: "1px solid #e2e8f0",
-              color: "#334155",
+              border: "1px solid var(--line)",
+              color: "var(--ink-2)",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              fontSize: "13.5px",
+              fontSize: "14px",
               fontWeight: 600,
-              boxShadow: "0 1px 2px rgba(0, 0, 0, 0.04)",
+              boxShadow: "var(--shadow-sm)",
               transition: "all 0.15s ease",
             }}
           >
@@ -451,21 +415,21 @@ export default function UsersManagementPage() {
             style={{
               padding: "10px 20px",
               borderRadius: "10px",
-              background: "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
+              background: "var(--royal)",
               border: "none",
               color: "#ffffff",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              fontSize: "13.5px",
+              fontSize: "14px",
               fontWeight: 600,
-              boxShadow: "0 4px 12px rgba(0, 34, 119, 0.25)",
+              boxShadow: "var(--shadow-sm)",
               transition: "transform 0.15s ease, box-shadow 0.15s ease",
             }}
           >
             <UserPlus size={16} />
-            Add New Client / User
+            Add client or login
           </button>
         </div>
       </div>
@@ -483,23 +447,23 @@ export default function UsersManagementPage() {
         <div
           style={{
             background: "#ffffff",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
+            border: "1px solid var(--line)",
             borderRadius: "14px",
             padding: "20px 22px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.02)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "#64748b" }}>Total Accounts</span>
-            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(37, 99, 235, 0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "#2563eb" }}>
+            <span style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--ink-3)" }}>All accounts</span>
+            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--royal)" }}>
               <Users size={18} />
             </div>
           </div>
-          <div style={{ fontSize: "30px", fontWeight: 800, margin: "10px 0 2px", color: "#090d16" }}>
+          <div style={{ fontSize: "30px", fontWeight: 700, margin: "10px 0 2px", color: "var(--ink)" }}>
             {usersList.length}
           </div>
-          <div style={{ fontSize: "12.5px", color: "#64748b", display: "flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ fontWeight: 600, color: "#2563eb" }}>{clientOrgs.length} clients</span>
+          <div style={{ fontSize: "13px", color: "var(--ink-3)", display: "flex", alignItems: "center", gap: "6px" }}>
+            <span style={{ fontWeight: 600, color: "var(--royal)" }}>{clientOrgs.length} clients</span>
             <span>•</span>
             <span>{staffUsers.length} staff logins</span>
           </div>
@@ -509,23 +473,23 @@ export default function UsersManagementPage() {
         <div
           style={{
             background: "#ffffff",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
+            border: "1px solid var(--line)",
             borderRadius: "14px",
             padding: "20px 22px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.02)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "#64748b" }}>Client Organizations</span>
-            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(5, 150, 105, 0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669" }}>
+            <span style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--ink-3)" }}>Clients</span>
+            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--green-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)" }}>
               <Building size={18} />
             </div>
           </div>
-          <div style={{ fontSize: "30px", fontWeight: 800, margin: "10px 0 2px", color: "#059669" }}>
+          <div style={{ fontSize: "30px", fontWeight: 700, margin: "10px 0 2px", color: "var(--green)" }}>
             {clientOrgs.length}
           </div>
-          <div style={{ fontSize: "12.5px", color: "#64748b" }}>
-            Fully isolated customer workspaces
+          <div style={{ fontSize: "13px", color: "var(--ink-3)" }}>
+            Each with its own data
           </div>
         </div>
 
@@ -533,23 +497,23 @@ export default function UsersManagementPage() {
         <div
           style={{
             background: "#ffffff",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
+            border: "1px solid var(--line)",
             borderRadius: "14px",
             padding: "20px 22px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.02)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "#64748b" }}>Personal Meta API</span>
-            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(124, 58, 237, 0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "#7c3aed" }}>
+            <span style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--ink-3)" }}>Own number</span>
+            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--plum-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--plum)" }}>
               <Smartphone size={18} />
             </div>
           </div>
-          <div style={{ fontSize: "30px", fontWeight: 800, margin: "10px 0 2px", color: "#7c3aed" }}>
+          <div style={{ fontSize: "30px", fontWeight: 700, margin: "10px 0 2px", color: "var(--plum)" }}>
             {personalUsers.length}
           </div>
-          <div style={{ fontSize: "12.5px", color: "#64748b" }}>
-            Dedicated client WABA numbers
+          <div style={{ fontSize: "13px", color: "var(--ink-3)" }}>
+            Send from their own number
           </div>
         </div>
 
@@ -557,23 +521,23 @@ export default function UsersManagementPage() {
         <div
           style={{
             background: "#ffffff",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
+            border: "1px solid var(--line)",
             borderRadius: "14px",
             padding: "20px 22px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.02)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "#64748b" }}>Platform Central Number</span>
-            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(15, 59, 168, 0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "#002277" }}>
+            <span style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--ink-3)" }}>Shared number</span>
+            <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--royal)" }}>
               <Shield size={18} />
             </div>
           </div>
-          <div style={{ fontSize: "30px", fontWeight: 800, margin: "10px 0 2px", color: "#002277" }}>
+          <div style={{ fontSize: "30px", fontWeight: 700, margin: "10px 0 2px", color: "var(--royal)" }}>
             {companyUsers.length}
           </div>
-          <div style={{ fontSize: "12.5px", color: "#64748b" }}>
-            Accounts routed via shared channel
+          <div style={{ fontSize: "13px", color: "var(--ink-3)" }}>
+            Send from the company number
           </div>
         </div>
       </div>
@@ -582,7 +546,7 @@ export default function UsersManagementPage() {
       <div
         style={{
           background: "#ffffff",
-          border: "1px solid rgba(226, 232, 240, 0.8)",
+          border: "1px solid var(--line)",
           borderRadius: "14px",
           padding: "12px 18px",
           marginBottom: "18px",
@@ -591,7 +555,7 @@ export default function UsersManagementPage() {
           alignItems: "center",
           flexWrap: "wrap",
           gap: "12px",
-          boxShadow: "0 2px 6px rgba(0, 0, 0, 0.02)",
+          boxShadow: "var(--shadow-sm)",
         }}
       >
         {/* Search */}
@@ -600,8 +564,8 @@ export default function UsersManagementPage() {
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            background: "#f8fafc",
-            border: "1px solid #e2e8f0",
+            background: "var(--canvas)",
+            border: "1px solid var(--line)",
             borderRadius: "10px",
             padding: "8px 14px",
             minWidth: "280px",
@@ -609,7 +573,7 @@ export default function UsersManagementPage() {
             maxWidth: "420px",
           }}
         >
-          <Search size={16} color="#94a3b8" />
+          <Search size={16} color="var(--ink-3)" />
           <input
             type="text"
             placeholder="Search accounts, client name, role..."
@@ -619,15 +583,15 @@ export default function UsersManagementPage() {
               border: "none",
               outline: "none",
               background: "transparent",
-              color: "#0f172a",
-              fontSize: "13.5px",
+              color: "var(--ink)",
+              fontSize: "14px",
               width: "100%",
             }}
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8", padding: 0 }}
+              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-3)", padding: 0 }}
             >
               <X size={14} />
             </button>
@@ -654,10 +618,10 @@ export default function UsersManagementPage() {
                   gap: "6px",
                   padding: "7px 14px",
                   borderRadius: "8px",
-                  fontSize: "12.5px",
+                  fontSize: "13px",
                   fontWeight: isActive ? 700 : 500,
-                  background: isActive ? "#002277" : "#f1f5f9",
-                  color: isActive ? "#ffffff" : "#475569",
+                  background: isActive ? "var(--royal)" : "var(--sunken)",
+                  color: isActive ? "#ffffff" : "var(--ink-2)",
                   border: "none",
                   cursor: "pointer",
                   transition: "all 0.15s ease",
@@ -668,7 +632,7 @@ export default function UsersManagementPage() {
                   style={{
                     padding: "1px 6px",
                     borderRadius: "10px",
-                    fontSize: "11px",
+                    fontSize: "12px",
                     background: isActive ? "rgba(255, 255, 255, 0.22)" : "rgba(0, 0, 0, 0.08)",
                   }}
                 >
@@ -684,35 +648,32 @@ export default function UsersManagementPage() {
       <div
         style={{
           background: "#ffffff",
-          border: "1px solid rgba(226, 232, 240, 0.8)",
+          border: "1px solid var(--line)",
           borderRadius: "16px",
-          boxShadow: "0 4px 20px -2px rgba(0, 34, 119, 0.04)",
+          boxShadow: "var(--shadow-sm)",
           overflow: "hidden",
         }}
       >
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
+          <table className="accounts-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
             <thead>
-              <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-                <th style={{ padding: "14px 20px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  User / Client Account
+              <tr style={{ background: "var(--canvas)", borderBottom: "1px solid var(--line)" }}>
+                <th style={{ padding: "14px 20px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
+                  Account
                 </th>
-                <th style={{ padding: "14px 18px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Account Hierarchy
+                <th style={{ padding: "14px 18px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
+                  Type
                 </th>
-                <th style={{ padding: "14px 18px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  WhatsApp Channel Mode
+                <th style={{ padding: "14px 18px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
+                  WhatsApp number
                 </th>
-                <th style={{ padding: "14px 18px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Channel Details
-                </th>
-                <th style={{ padding: "14px 18px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <th style={{ padding: "14px 18px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
                   Status
                 </th>
-                <th style={{ padding: "14px 18px", textAlign: "left", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                  Billing Dashboard
+                <th style={{ padding: "14px 18px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
+                  Wallet page
                 </th>
-                <th style={{ padding: "14px 20px", textAlign: "right", color: "#64748b", fontWeight: 700, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <th style={{ padding: "14px 20px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
                   Actions
                 </th>
               </tr>
@@ -720,21 +681,21 @@ export default function UsersManagementPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: "50px", textAlign: "center", color: "#64748b" }}>
-                    <RefreshCw size={24} className="animate-spin" style={{ margin: "0 auto 10px", color: "#002277" }} />
-                    <div style={{ fontWeight: 600 }}>Loading SaaS accounts...</div>
+                  <td colSpan={6} style={{ padding: "50px", textAlign: "center", color: "var(--ink-3)" }}>
+                    <RefreshCw size={24} className="animate-spin" style={{ margin: "0 auto 10px", color: "var(--royal)" }} />
+                    <div style={{ fontWeight: 600 }}>Loading accounts...</div>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: "60px 20px", textAlign: "center" }}>
-                    <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px", color: "#94a3b8" }}>
+                  <td colSpan={6} style={{ padding: "60px 20px", textAlign: "center" }}>
+                    <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "var(--sunken)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px", color: "var(--ink-3)" }}>
                       <Users size={22} />
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: "15px", color: "#0f172a", marginBottom: "4px" }}>
+                    <div style={{ fontWeight: 700, fontSize: "15px", color: "var(--ink)", marginBottom: "4px" }}>
                       No accounts found
                     </div>
-                    <div style={{ color: "#64748b", fontSize: "13px" }}>
+                    <div style={{ color: "var(--ink-3)", fontSize: "13.5px" }}>
                       Try adjusting your search terms or filter selection.
                     </div>
                   </td>
@@ -743,6 +704,7 @@ export default function UsersManagementPage() {
                 filteredUsers.map((user) => {
                   const isMaster = user.role === "master_admin" || user.username?.toLowerCase() === "piyushassudani";
                   const isStaff = !!user.parent_client_id;
+                  const isSuspended = !!user.status && user.status !== "active";
                   const isPersonal = user.whatsapp_mode === "personal";
                   const parentOrgName = user.parent_client_id ? clientMap[user.parent_client_id] : null;
 
@@ -750,10 +712,10 @@ export default function UsersManagementPage() {
                     <tr
                       key={user.id}
                       style={{
-                        borderBottom: "1px solid #f1f5f9",
+                        borderBottom: "1px solid var(--sunken)",
                         transition: "background 0.15s ease",
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                       onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
                       {/* User / Client Account */}
@@ -765,46 +727,40 @@ export default function UsersManagementPage() {
                               height: "38px",
                               borderRadius: "10px",
                               background: isMaster
-                                ? "linear-gradient(135deg, #002277, #7c3aed)"
+                                ? "var(--royal)"
                                 : isStaff
-                                ? "linear-gradient(135deg, #059669, #10b981)"
-                                : "linear-gradient(135deg, #1e40af, #3b82f6)",
+                                ? "var(--green)"
+                                : "var(--royal)",
                               color: "#ffffff",
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              fontWeight: 800,
-                              fontSize: "14px",
-                              boxShadow: "0 2px 6px rgba(0, 0, 0, 0.08)",
+                              fontWeight: 700,
+                              fontSize: "14.5px",
+                              boxShadow: "var(--shadow-sm)",
                               flexShrink: 0,
                             }}
                           >
                             {user.username?.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "14px" }}>
+                            <div style={{ fontWeight: 700, color: "var(--ink)", fontSize: "14.5px" }}>
                               {user.username}
                             </div>
-                            <div style={{ fontSize: "11px", color: "#94a3b8", display: "flex", alignItems: "center", gap: "6px", marginTop: "2px" }}>
-                              <span style={{ fontFamily: "monospace" }}>ID: {user.id?.substring(0, 8)}...</span>
-                              {user.created_at && (
-                                <>
-                                  <span>•</span>
-                                  <span>{new Date(user.created_at).toLocaleDateString()}</span>
-                                </>
-                              )}
+                            <div style={{ fontSize: "12px", color: "var(--ink-3)", display: "flex", alignItems: "center", gap: "6px", marginTop: "2px" }}>
+                              {user.created_at && <span>Since {new Date(user.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>}
                             </div>
                             {/* Password Badge with Show/Hide & Copy */}
                             <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
-                              <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b" }}>Pass:</span>
+                              <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink-3)" }}>Password</span>
                               <span
                                 style={{
                                   fontFamily: "monospace",
-                                  fontSize: "12px",
+                                  fontSize: "12.5px",
                                   fontWeight: 600,
-                                  color: visiblePasswords[user.id] ? "#1e40af" : "#64748b",
-                                  background: visiblePasswords[user.id] ? "rgba(37, 99, 235, 0.08)" : "#f1f5f9",
-                                  border: visiblePasswords[user.id] ? "1px solid rgba(37, 99, 235, 0.2)" : "1px solid #e2e8f0",
+                                  color: visiblePasswords[user.id] ? "var(--royal)" : "var(--ink-3)",
+                                  background: visiblePasswords[user.id] ? "var(--royal-soft)" : "var(--sunken)",
+                                  border: visiblePasswords[user.id] ? "1px solid var(--royal-line)" : "1px solid var(--line)",
                                   padding: "1px 7px",
                                   borderRadius: "5px",
                                   letterSpacing: visiblePasswords[user.id] ? "0.5px" : "1.5px",
@@ -820,7 +776,7 @@ export default function UsersManagementPage() {
                                   background: "none",
                                   border: "none",
                                   cursor: "pointer",
-                                  color: visiblePasswords[user.id] ? "#2563eb" : "#64748b",
+                                  color: visiblePasswords[user.id] ? "var(--royal)" : "var(--ink-3)",
                                   padding: "2px",
                                   display: "flex",
                                   alignItems: "center",
@@ -840,7 +796,7 @@ export default function UsersManagementPage() {
                                     background: "none",
                                     border: "none",
                                     cursor: "pointer",
-                                    color: "#64748b",
+                                    color: "var(--ink-3)",
                                     padding: "2px",
                                     display: "flex",
                                     alignItems: "center",
@@ -864,14 +820,14 @@ export default function UsersManagementPage() {
                               gap: "6px",
                               padding: "4px 10px",
                               borderRadius: "20px",
-                              fontSize: "12px",
+                              fontSize: "12.5px",
                               fontWeight: 700,
-                              background: "rgba(124, 58, 237, 0.1)",
-                              color: "#7c3aed",
-                              border: "1px solid rgba(124, 58, 237, 0.25)",
+                              background: "var(--plum-soft)",
+                              color: "var(--plum)",
+                              border: "1px solid var(--plum-line)",
                             }}
                           >
-                            👑 Master Admin
+                            Master admin
                           </span>
                         ) : isStaff ? (
                           <div>
@@ -882,17 +838,17 @@ export default function UsersManagementPage() {
                                 gap: "5px",
                                 padding: "4px 10px",
                                 borderRadius: "20px",
-                                fontSize: "12px",
+                                fontSize: "12.5px",
                                 fontWeight: 700,
-                                background: "rgba(16, 185, 129, 0.1)",
-                                color: "#059669",
-                                border: "1px solid rgba(16, 185, 129, 0.25)",
+                                background: "var(--green-soft)",
+                                color: "var(--green)",
+                                border: "1px solid var(--green-line)",
                               }}
                             >
-                              👥 Staff Sub-Login
+                              Team login
                             </span>
                             {parentOrgName && (
-                              <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px" }}>
+                              <div style={{ fontSize: "12px", color: "var(--ink-3)", marginTop: "3px" }}>
                                 under <strong>{parentOrgName}</strong>
                               </div>
                             )}
@@ -905,60 +861,39 @@ export default function UsersManagementPage() {
                               gap: "6px",
                               padding: "4px 10px",
                               borderRadius: "20px",
-                              fontSize: "12px",
+                              fontSize: "12.5px",
                               fontWeight: 700,
-                              background: "rgba(37, 99, 235, 0.1)",
-                              color: "#2563eb",
-                              border: "1px solid rgba(37, 99, 235, 0.25)",
+                              background: "var(--royal-soft)",
+                              color: "var(--royal)",
+                              border: "1px solid var(--royal-line)",
                             }}
                           >
-                            🏢 Client Organization
+                            Client
                           </span>
                         )}
                       </td>
 
-                      {/* WhatsApp Channel Mode */}
-                      <td style={{ padding: "16px 18px" }}>
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "6px",
-                            padding: "4px 10px",
-                            borderRadius: "8px",
-                            fontSize: "12px",
-                            fontWeight: 600,
-                            background: isPersonal ? "rgba(124, 58, 237, 0.08)" : "rgba(5, 150, 105, 0.08)",
-                            color: isPersonal ? "#7c3aed" : "#059669",
-                            border: `1px solid ${isPersonal ? "rgba(124, 58, 237, 0.2)" : "rgba(5, 150, 105, 0.2)"}`,
-                          }}
-                        >
-                          {isPersonal ? <Smartphone size={13} /> : <Building size={13} />}
-                          {isPersonal ? "Personal Meta API" : "Company Number"}
-                        </span>
-                      </td>
-
                       {/* Channel Details */}
-                      <td style={{ padding: "16px 18px", color: "#475569", fontSize: "13px" }}>
+                      <td style={{ padding: "16px 18px", color: "var(--ink-2)", fontSize: "13.5px" }}>
                         {isPersonal ? (
                           user.meta_phone_number_id ? (
                             <div>
-                              <div style={{ fontWeight: 600, color: "#0f172a" }}>
+                              <div style={{ fontWeight: 600, color: "var(--ink)" }}>
                                 {user.meta_verified_name || "Verified Meta Account"}
                               </div>
-                              <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              <div style={{ fontSize: "12px", color: "var(--ink-3)" }}>
                                 {user.meta_display_phone_number || `ID: ${user.meta_phone_number_id}`}
                               </div>
                             </div>
                           ) : (
-                            <span style={{ color: "#d97706", fontSize: "12px", fontWeight: 500 }}>
-                              ⚠️ Pending Credentials
+                            <span style={{ color: "var(--gold)", fontSize: "12.5px", fontWeight: 500 }}>
+                              Pending Credentials
                             </span>
                           )
                         ) : (
                           <div>
-                            <div style={{ fontWeight: 600, color: "#0f172a" }}>Company Channel</div>
-                            <div style={{ fontSize: "11px", color: "#64748b" }}>Platform Central Sender</div>
+                            <div style={{ fontWeight: 600, color: "var(--ink)" }}>Shared number</div>
+                            <div style={{ fontSize: "12px", color: "var(--ink-3)" }}>Company WhatsApp</div>
                           </div>
                         )}
                       </td>
@@ -970,9 +905,10 @@ export default function UsersManagementPage() {
                             display: "inline-flex",
                             alignItems: "center",
                             gap: "6px",
-                            fontSize: "12px",
+                            fontSize: "12.5px",
                             fontWeight: 700,
-                            color: "#059669",
+                            whiteSpace: "nowrap",
+                            color: isSuspended ? "var(--red)" : "var(--green)",
                           }}
                         >
                           <span
@@ -980,11 +916,10 @@ export default function UsersManagementPage() {
                               width: "7px",
                               height: "7px",
                               borderRadius: "50%",
-                              background: "#10b981",
-                              boxShadow: "0 0 6px rgba(16, 185, 129, 0.6)",
+                              background: isSuspended ? "var(--red)" : "var(--green)",
                             }}
                           />
-                          Active
+                          {isSuspended ? "Suspended" : "Active"}
                         </span>
                       </td>
 
@@ -996,12 +931,12 @@ export default function UsersManagementPage() {
                               display: "inline-flex",
                               alignItems: "center",
                               gap: "5px",
-                              fontSize: "12px",
-                              color: "#64748b",
+                              fontSize: "12.5px",
+                              color: "var(--ink-3)",
                               fontWeight: 600,
                             }}
                           >
-                            <Shield size={13} color="#7c3aed" /> Always Visible
+                            <Shield size={13} color="var(--plum)" /> Visible
                           </span>
                         ) : (
                           <button
@@ -1014,22 +949,22 @@ export default function UsersManagementPage() {
                               gap: "6px",
                               padding: "5px 12px",
                               borderRadius: "20px",
-                              fontSize: "12px",
+                              fontSize: "12.5px",
                               fontWeight: 700,
                               cursor: togglingBilling[user.id] ? "not-allowed" : "pointer",
                               transition: "all 0.15s ease",
                               border: user.show_billing !== false
-                                ? "1px solid rgba(16, 185, 129, 0.35)"
-                                : "1px solid rgba(239, 68, 68, 0.35)",
+                                ? "1px solid var(--green-line)"
+                                : "1px solid var(--red-line)",
                               background: user.show_billing !== false
-                                ? "rgba(16, 185, 129, 0.1)"
-                                : "rgba(239, 68, 68, 0.1)",
-                              color: user.show_billing !== false ? "#059669" : "#dc2626",
+                                ? "var(--green-soft)"
+                                : "var(--red-soft)",
+                              color: user.show_billing !== false ? "var(--green)" : "var(--red)",
                             }}
                             title={user.show_billing !== false ? "Click to hide billing dashboard from this client" : "Click to show billing dashboard to this client"}
                           >
                             <Wallet size={13} />
-                            <span>{user.show_billing !== false ? "Visible (Active)" : "Hidden (Disabled)"}</span>
+                            <span>{user.show_billing !== false ? "Visible" : "Hidden"}</span>
                           </button>
                         )}
                       </td>
@@ -1043,37 +978,37 @@ export default function UsersManagementPage() {
                                 onClick={() => handleSwitchToClient(user)}
                                 title="Open this client's isolated workspace"
                                 style={{
-                                  background: "rgba(99, 102, 241, 0.08)",
-                                  border: "1px solid rgba(99, 102, 241, 0.25)",
+                                  background: "var(--royal-soft)",
+                                  border: "1px solid var(--royal-line)",
                                   borderRadius: "8px",
                                   padding: "6px 12px",
                                   cursor: "pointer",
-                                  color: "#4f46e5",
+                                  color: "var(--royal)",
                                   display: "flex",
                                   alignItems: "center",
                                   gap: "5px",
-                                  fontSize: "12px",
+                                  fontSize: "12.5px",
                                   fontWeight: 700,
                                   transition: "all 0.15s ease",
                                 }}
                               >
                                 <Eye size={13} />
-                                View Workspace
+                                Open
                               </button>
                               <button
                                 onClick={() => handleOpenEdit(user)}
                                 title="Edit user settings"
                                 style={{
-                                  background: "#f8fafc",
-                                  border: "1px solid #e2e8f0",
+                                  background: "var(--canvas)",
+                                  border: "1px solid var(--line)",
                                   borderRadius: "8px",
                                   padding: "6px 10px",
                                   cursor: "pointer",
-                                  color: "#334155",
+                                  color: "var(--ink-2)",
                                   display: "flex",
                                   alignItems: "center",
                                   gap: "4px",
-                                  fontSize: "12px",
+                                  fontSize: "12.5px",
                                   fontWeight: 600,
                                 }}
                               >
@@ -1084,16 +1019,16 @@ export default function UsersManagementPage() {
                                 onClick={() => handleDeleteUser(user)}
                                 title="Delete account"
                                 style={{
-                                  background: "rgba(239, 68, 68, 0.08)",
-                                  border: "1px solid rgba(239, 68, 68, 0.2)",
+                                  background: "var(--red-soft)",
+                                  border: "1px solid var(--red-line)",
                                   borderRadius: "8px",
                                   padding: "6px 10px",
                                   cursor: "pointer",
-                                  color: "#dc2626",
+                                  color: "var(--red)",
                                   display: "flex",
                                   alignItems: "center",
                                   gap: "4px",
-                                  fontSize: "12px",
+                                  fontSize: "12.5px",
                                   fontWeight: 600,
                                 }}
                               >
@@ -1103,8 +1038,8 @@ export default function UsersManagementPage() {
                           ) : (
                             <span
                               style={{
-                                fontSize: "11.5px",
-                                color: "#94a3b8",
+                                fontSize: "12.5px",
+                                color: "var(--ink-3)",
                                 fontStyle: "italic",
                                 display: "inline-flex",
                                 alignItems: "center",
@@ -1112,7 +1047,7 @@ export default function UsersManagementPage() {
                               }}
                             >
                               <Shield size={12} />
-                              Master Root
+                              Main account
                             </span>
                           )}
                         </div>
@@ -1147,33 +1082,33 @@ export default function UsersManagementPage() {
           <div
             style={{
               background: "#ffffff",
-              border: "1px solid #e2e8f0",
+              border: "1px solid var(--line)",
               borderRadius: "18px",
               width: "100%",
               maxWidth: "540px",
-              boxShadow: "0 24px 48px -12px rgba(0, 34, 119, 0.25)",
+              boxShadow: "var(--shadow-lg)",
               overflow: "hidden",
             }}
           >
             <div
               style={{
                 padding: "20px 24px",
-                borderBottom: "1px solid #e2e8f0",
+                borderBottom: "1px solid var(--line)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                background: "#f8fafc",
+                background: "var(--canvas)",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(0, 34, 119, 0.08)", color: "#002277", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--royal-soft)", color: "var(--royal)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <UserPlus size={18} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#090d16" }}>
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--ink)" }}>
                     Provision New SaaS Account
                   </h3>
-                  <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
+                  <p style={{ margin: 0, fontSize: "12.5px", color: "var(--ink-3)" }}>
                     Create client organization or team sub-login
                   </p>
                 </div>
@@ -1181,7 +1116,7 @@ export default function UsersManagementPage() {
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-3)" }}
               >
                 <X size={18} />
               </button>
@@ -1189,7 +1124,7 @@ export default function UsersManagementPage() {
 
             <form onSubmit={handleCreateSubmit} style={{ padding: "24px" }}>
               <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                   Account Username
                 </label>
                 <input
@@ -1202,16 +1137,16 @@ export default function UsersManagementPage() {
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: "10px",
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    color: "#0f172a",
-                    fontSize: "14px",
+                    background: "var(--canvas)",
+                    border: "1px solid var(--line)",
+                    color: "var(--ink)",
+                    fontSize: "14.5px",
                   }}
                 />
               </div>
 
               <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                   Login Password
                 </label>
                 <div style={{ position: "relative" }}>
@@ -1225,10 +1160,10 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 40px 10px 14px",
                       borderRadius: "10px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "14px",
+                      background: "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "14.5px",
                     }}
                   />
                   <button
@@ -1241,7 +1176,7 @@ export default function UsersManagementPage() {
                       transform: "translateY(-50%)",
                       background: "none",
                       border: "none",
-                      color: "#94a3b8",
+                      color: "var(--ink-3)",
                       cursor: "pointer",
                     }}
                   >
@@ -1252,7 +1187,7 @@ export default function UsersManagementPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "16px" }}>
                 <div>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                  <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                     Account Type
                   </label>
                   <select
@@ -1262,20 +1197,20 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 12px",
                       borderRadius: "10px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "13.5px",
+                      background: "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "14px",
                       fontWeight: 600,
                     }}
                   >
-                    <option value="client">🏢 Client Organization</option>
-                    <option value="user">👥 Staff Sub-Login</option>
+                    <option value="client">Client Organization</option>
+                    <option value="user">Staff Sub-Login</option>
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                  <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                     Sending Channel
                   </label>
                   <select
@@ -1285,23 +1220,23 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 12px",
                       borderRadius: "10px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "13.5px",
+                      background: "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "14px",
                       fontWeight: 600,
                     }}
                   >
-                    <option value="company">🏢 Company Default Channel</option>
-                    <option value="personal">📱 Personal Meta API Key</option>
+                    <option value="company">Company Default Channel</option>
+                    <option value="personal">Own number Key</option>
                   </select>
                 </div>
               </div>
 
               {formData.role === "user" && (
-                <div style={{ marginBottom: "18px", padding: "12px", background: "rgba(16, 185, 129, 0.05)", borderRadius: "10px", border: "1px solid rgba(16, 185, 129, 0.2)" }}>
-                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: 700, marginBottom: "6px", color: "#059669" }}>
-                    Select Parent Client Organization
+                <div style={{ marginBottom: "18px", padding: "12px", background: "var(--green-soft)", borderRadius: "10px", border: "1px solid var(--green-line)" }}>
+                  <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "var(--green)" }}>
+                    Select Parent Client
                   </label>
                   <select
                     value={formData.parent_client_id}
@@ -1312,9 +1247,9 @@ export default function UsersManagementPage() {
                       padding: "10px 12px",
                       borderRadius: "8px",
                       background: "#ffffff",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "13.5px",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "14px",
                     }}
                   >
                     <option value="">-- Choose Client --</option>
@@ -1324,7 +1259,7 @@ export default function UsersManagementPage() {
                       </option>
                     ))}
                   </select>
-                  <p style={{ margin: "6px 0 0", fontSize: "11.5px", color: "#64748b" }}>
+                  <p style={{ margin: "6px 0 0", fontSize: "12.5px", color: "var(--ink-3)" }}>
                     This staff login will share all contacts, chats, and sending channel of the selected client.
                   </p>
                 </div>
@@ -1332,8 +1267,8 @@ export default function UsersManagementPage() {
 
               {/* Personal Meta Details */}
               {formData.whatsapp_mode === "personal" && (
-                <div style={{ marginBottom: "18px", padding: "14px", background: "rgba(124, 58, 237, 0.04)", borderRadius: "12px", border: "1px solid rgba(124, 58, 237, 0.2)" }}>
-                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#7c3aed", marginBottom: "10px" }}>
+                <div style={{ marginBottom: "18px", padding: "14px", background: "var(--plum-soft)", borderRadius: "12px", border: "1px solid var(--plum-line)" }}>
+                  <div style={{ fontSize: "13.5px", fontWeight: 700, color: "var(--plum)", marginBottom: "10px" }}>
                     Personal Meta Cloud API Credentials
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -1342,35 +1277,35 @@ export default function UsersManagementPage() {
                       placeholder="Phone Number ID"
                       value={formData.meta_phone_number_id}
                       onChange={(e) => setFormData({ ...formData, meta_phone_number_id: e.target.value })}
-                      style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "13px" }}
+                      style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--line)", fontSize: "13.5px" }}
                     />
                     <input
                       type="text"
                       placeholder="WABA ID (Optional)"
                       value={formData.meta_waba_id}
                       onChange={(e) => setFormData({ ...formData, meta_waba_id: e.target.value })}
-                      style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "13px" }}
+                      style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--line)", fontSize: "13.5px" }}
                     />
                     <textarea
                       placeholder="System User Access Token (EAAG...)"
                       rows={2}
                       value={formData.meta_access_token}
                       onChange={(e) => setFormData({ ...formData, meta_access_token: e.target.value })}
-                      style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "13px", resize: "none" }}
+                      style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--line)", fontSize: "13.5px", resize: "none" }}
                     />
                   </div>
                 </div>
               )}
 
               {/* Billing Dashboard Access Toggle */}
-              <div style={{ marginBottom: "18px", padding: "14px 16px", background: formData.show_billing ? "rgba(16, 185, 129, 0.05)" : "rgba(239, 68, 68, 0.05)", borderRadius: "10px", border: `1px solid ${formData.show_billing ? "rgba(16, 185, 129, 0.25)" : "rgba(239, 68, 68, 0.25)"}` }}>
+              <div style={{ marginBottom: "18px", padding: "14px 16px", background: formData.show_billing ? "var(--green-soft)" : "var(--red-soft)", borderRadius: "10px", border: `1px solid ${formData.show_billing ? "var(--green-line)" : "var(--red-line)"}` }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
-                    <div style={{ fontSize: "13px", fontWeight: 700, color: formData.show_billing ? "#059669" : "#dc2626", display: "flex", alignItems: "center", gap: "6px" }}>
+                    <div style={{ fontSize: "13.5px", fontWeight: 700, color: formData.show_billing ? "var(--green)" : "var(--red)", display: "flex", alignItems: "center", gap: "6px" }}>
                       <Wallet size={15} />
                       Client Billing Dashboard Access
                     </div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                    <div style={{ fontSize: "12.5px", color: "var(--ink-3)", marginTop: "2px" }}>
                       {formData.show_billing ? "Client can view message funds, wallet balance & rates." : "Billing tab and rates will be completely hidden from this client."}
                     </div>
                   </div>
@@ -1388,7 +1323,7 @@ export default function UsersManagementPage() {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        backgroundColor: formData.show_billing ? "#10b981" : "#cbd5e1",
+                        backgroundColor: formData.show_billing ? "var(--green)" : "var(--line-strong)",
                         transition: "0.2s",
                         borderRadius: "24px",
                       }}
@@ -1403,7 +1338,7 @@ export default function UsersManagementPage() {
                           backgroundColor: "white",
                           transition: "0.2s",
                           borderRadius: "50%",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                          boxShadow: "var(--shadow-sm)",
                         }}
                       />
                     </span>
@@ -1418,11 +1353,11 @@ export default function UsersManagementPage() {
                   style={{
                     padding: "10px 16px",
                     borderRadius: "10px",
-                    background: "#f1f5f9",
+                    background: "var(--sunken)",
                     border: "none",
-                    color: "#475569",
+                    color: "var(--ink-2)",
                     fontWeight: 600,
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     cursor: "pointer",
                   }}
                 >
@@ -1434,13 +1369,13 @@ export default function UsersManagementPage() {
                   style={{
                     padding: "10px 22px",
                     borderRadius: "10px",
-                    background: "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
+                    background: "var(--royal)",
                     border: "none",
                     color: "#ffffff",
                     fontWeight: 700,
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     cursor: "pointer",
-                    boxShadow: "0 4px 12px rgba(0, 34, 119, 0.25)",
+                    boxShadow: "var(--shadow-sm)",
                   }}
                 >
                   {submitting ? "Creating..." : "Create Account"}
@@ -1472,12 +1407,12 @@ export default function UsersManagementPage() {
           <div
             style={{
               background: "#ffffff",
-              border: "1px solid #e2e8f0",
+              border: "1px solid var(--line)",
               borderRadius: "18px",
               width: "100%",
               maxWidth: "580px",
               maxHeight: "90vh",
-              boxShadow: "0 24px 48px -12px rgba(0, 34, 119, 0.25)",
+              boxShadow: "var(--shadow-lg)",
               display: "flex",
               flexDirection: "column",
               overflow: "hidden",
@@ -1486,23 +1421,23 @@ export default function UsersManagementPage() {
             <div
               style={{
                 padding: "20px 24px",
-                borderBottom: "1px solid #e2e8f0",
+                borderBottom: "1px solid var(--line)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                background: "#f8fafc",
+                background: "var(--canvas)",
                 flexShrink: 0,
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "rgba(0, 34, 119, 0.08)", color: "#002277", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--royal-soft)", color: "var(--royal)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Edit size={18} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#090d16" }}>
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--ink)" }}>
                     Edit Account: {editingUser.username}
                   </h3>
-                  <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
+                  <p style={{ margin: 0, fontSize: "12.5px", color: "var(--ink-3)" }}>
                     Update username, password, permissions, and WhatsApp channels
                   </p>
                 </div>
@@ -1510,7 +1445,7 @@ export default function UsersManagementPage() {
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-3)" }}
               >
                 <X size={18} />
               </button>
@@ -1519,7 +1454,7 @@ export default function UsersManagementPage() {
             <form onSubmit={handleEditSubmit} style={{ padding: "24px", overflowY: "auto", flex: 1 }}>
               {/* Username Input */}
               <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                   Account Username / Login Handle
                 </label>
                 <input
@@ -1532,10 +1467,10 @@ export default function UsersManagementPage() {
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: "10px",
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    color: "#0f172a",
-                    fontSize: "14px",
+                    background: "var(--canvas)",
+                    border: "1px solid var(--line)",
+                    color: "var(--ink)",
+                    fontSize: "14.5px",
                     fontWeight: 600,
                   }}
                 />
@@ -1544,7 +1479,7 @@ export default function UsersManagementPage() {
               {/* Password Input with Show/Hide & Copy */}
               <div style={{ marginBottom: "16px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                  <label style={{ fontSize: "13px", fontWeight: 700, color: "#090d16", margin: 0 }}>
+                  <label style={{ fontSize: "13.5px", fontWeight: 700, color: "var(--ink)", margin: 0 }}>
                     Login Password
                   </label>
                   {formData.password && (
@@ -1557,8 +1492,8 @@ export default function UsersManagementPage() {
                       style={{
                         background: "none",
                         border: "none",
-                        color: "#2563eb",
-                        fontSize: "12px",
+                        color: "var(--royal)",
+                        fontSize: "12.5px",
                         fontWeight: 600,
                         cursor: "pointer",
                         display: "flex",
@@ -1582,10 +1517,10 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 40px 10px 14px",
                       borderRadius: "10px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "14px",
+                      background: "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "14.5px",
                       fontFamily: showEditPassword ? "inherit" : "monospace",
                     }}
                   />
@@ -1600,7 +1535,7 @@ export default function UsersManagementPage() {
                       transform: "translateY(-50%)",
                       background: "none",
                       border: "none",
-                      color: "#94a3b8",
+                      color: "var(--ink-3)",
                       cursor: "pointer",
                       padding: 0,
                       display: "flex",
@@ -1610,15 +1545,15 @@ export default function UsersManagementPage() {
                     {showEditPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "#64748b" }}>
-                  💡 Current password is shown. You can view it anytime or type a new one to update.
+                <p style={{ margin: "4px 0 0", fontSize: "12.5px", color: "var(--ink-3)" }}>
+                  Current password is shown. You can view it anytime or type a new one to update.
                 </p>
               </div>
 
               {/* Role & Status Grid */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "16px" }}>
                 <div>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                  <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                     Account Role
                   </label>
                   <select
@@ -1629,24 +1564,24 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 12px",
                       borderRadius: "10px",
-                      background: editingUser.role === "master_admin" ? "#f1f5f9" : "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "13px",
+                      background: editingUser.role === "master_admin" ? "var(--sunken)" : "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "13.5px",
                       fontWeight: 600,
                     }}
                   >
-                    <option value="client">🏢 Client Organization</option>
-                    <option value="admin">🛡️ Administrator</option>
-                    <option value="user">👥 Staff / Sub-Login</option>
+                    <option value="client">Client Organization</option>
+                    <option value="admin">Administrator</option>
+                    <option value="user">Staff / Sub-Login</option>
                     {editingUser.role === "master_admin" && (
-                      <option value="master_admin">👑 Master Admin (Permanent)</option>
+                      <option value="master_admin">Master Admin (Permanent)</option>
                     )}
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                  <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                     Account Status
                   </label>
                   <select
@@ -1657,15 +1592,15 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 12px",
                       borderRadius: "10px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "13px",
+                      background: "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "13.5px",
                       fontWeight: 600,
                     }}
                   >
-                    <option value="active">🟢 Active</option>
-                    <option value="inactive">🔴 Inactive / Suspended</option>
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended (login stops, data stays)</option>
                   </select>
                 </div>
               </div>
@@ -1673,7 +1608,7 @@ export default function UsersManagementPage() {
               {/* Parent Client Selector (if role is user/staff) */}
               {formData.role === "user" && (
                 <div style={{ marginBottom: "16px" }}>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                  <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                     Assigned Parent Client
                   </label>
                   <select
@@ -1683,10 +1618,10 @@ export default function UsersManagementPage() {
                       width: "100%",
                       padding: "10px 12px",
                       borderRadius: "10px",
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                      color: "#0f172a",
-                      fontSize: "13px",
+                      background: "var(--canvas)",
+                      border: "1px solid var(--line)",
+                      color: "var(--ink)",
+                      fontSize: "13.5px",
                       fontWeight: 600,
                     }}
                   >
@@ -1702,7 +1637,7 @@ export default function UsersManagementPage() {
 
               {/* WhatsApp Sender Mode */}
               <div style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", fontSize: "13px", fontWeight: 700, marginBottom: "6px", color: "#090d16" }}>
+                <label style={{ display: "block", fontSize: "13.5px", fontWeight: 700, marginBottom: "6px", color: "var(--ink)" }}>
                   WhatsApp Sender Mode
                 </label>
                 <select
@@ -1712,23 +1647,23 @@ export default function UsersManagementPage() {
                     width: "100%",
                     padding: "10px 12px",
                     borderRadius: "10px",
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    color: "#0f172a",
-                    fontSize: "13.5px",
+                    background: "var(--canvas)",
+                    border: "1px solid var(--line)",
+                    color: "var(--ink)",
+                    fontSize: "14px",
                     fontWeight: 600,
                   }}
                 >
-                  <option value="company">🏢 Company Default WhatsApp Channel</option>
-                  <option value="personal">📱 Personal Meta Cloud API Key</option>
+                  <option value="company">Company Default WhatsApp Channel</option>
+                  <option value="personal">Personal Meta Cloud API Key</option>
                 </select>
               </div>
 
               {/* Personal Meta Credentials Section */}
               {formData.whatsapp_mode === "personal" && (
-                <div style={{ marginBottom: "18px", padding: "16px", background: "rgba(124, 58, 237, 0.04)", borderRadius: "12px", border: "1px solid rgba(124, 58, 237, 0.2)" }}>
+                <div style={{ marginBottom: "18px", padding: "16px", background: "var(--plum-soft)", borderRadius: "12px", border: "1px solid var(--plum-line)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                    <div style={{ fontSize: "13px", fontWeight: 700, color: "#7c3aed" }}>
+                    <div style={{ fontSize: "13.5px", fontWeight: 700, color: "var(--plum)" }}>
                       Personal Meta Cloud API Credentials
                     </div>
                     <button
@@ -1738,10 +1673,10 @@ export default function UsersManagementPage() {
                       style={{
                         padding: "5px 12px",
                         borderRadius: "8px",
-                        background: "#7c3aed",
+                        background: "var(--plum)",
                         border: "none",
                         color: "#ffffff",
-                        fontSize: "12px",
+                        fontSize: "12.5px",
                         fontWeight: 600,
                         cursor: "pointer",
                         display: "flex",
@@ -1760,13 +1695,13 @@ export default function UsersManagementPage() {
                         padding: "8px 12px",
                         borderRadius: "8px",
                         marginBottom: "12px",
-                        fontSize: "12px",
+                        fontSize: "12.5px",
                         display: "flex",
                         alignItems: "center",
                         gap: "6px",
-                        background: metaTestResult.success ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.12)",
-                        color: metaTestResult.success ? "#059669" : "#dc2626",
-                        border: `1px solid ${metaTestResult.success ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)"}`,
+                        background: metaTestResult.success ? "var(--green-soft)" : "var(--red-soft)",
+                        color: metaTestResult.success ? "var(--green)" : "var(--red)",
+                        border: `1px solid ${metaTestResult.success ? "var(--green-line)" : "var(--red-line)"}`,
                       }}
                     >
                       {metaTestResult.success ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
@@ -1776,7 +1711,7 @@ export default function UsersManagementPage() {
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                     <div>
-                      <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
+                      <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, color: "var(--ink-2)", marginBottom: "4px" }}>
                         Phone Number ID
                       </label>
                       <input
@@ -1784,12 +1719,12 @@ export default function UsersManagementPage() {
                         placeholder="e.g. 1029384756102938"
                         value={formData.meta_phone_number_id}
                         onChange={(e) => setFormData({ ...formData, meta_phone_number_id: e.target.value })}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "13px", background: "#ffffff" }}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--line)", fontSize: "13.5px", background: "#ffffff" }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
+                      <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, color: "var(--ink-2)", marginBottom: "4px" }}>
                         WABA ID (WhatsApp Business Account ID)
                       </label>
                       <input
@@ -1797,12 +1732,12 @@ export default function UsersManagementPage() {
                         placeholder="e.g. 9876543210987654"
                         value={formData.meta_waba_id}
                         onChange={(e) => setFormData({ ...formData, meta_waba_id: e.target.value })}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "13px", background: "#ffffff" }}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--line)", fontSize: "13.5px", background: "#ffffff" }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
+                      <label style={{ display: "block", fontSize: "12.5px", fontWeight: 600, color: "var(--ink-2)", marginBottom: "4px" }}>
                         Permanent Access Token
                       </label>
                       <textarea
@@ -1810,7 +1745,7 @@ export default function UsersManagementPage() {
                         rows={2}
                         value={formData.meta_access_token}
                         onChange={(e) => setFormData({ ...formData, meta_access_token: e.target.value })}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "13px", resize: "none", background: "#ffffff" }}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--line)", fontSize: "13.5px", resize: "none", background: "#ffffff" }}
                       />
                     </div>
                   </div>
@@ -1819,14 +1754,14 @@ export default function UsersManagementPage() {
 
               {/* Billing Dashboard Access Toggle */}
               {editingUser.role !== "master_admin" && (
-                <div style={{ marginBottom: "18px", padding: "14px 16px", background: formData.show_billing ? "rgba(16, 185, 129, 0.05)" : "rgba(239, 68, 68, 0.05)", borderRadius: "10px", border: `1px solid ${formData.show_billing ? "rgba(16, 185, 129, 0.25)" : "rgba(239, 68, 68, 0.25)"}` }}>
+                <div style={{ marginBottom: "18px", padding: "14px 16px", background: formData.show_billing ? "var(--green-soft)" : "var(--red-soft)", borderRadius: "10px", border: `1px solid ${formData.show_billing ? "var(--green-line)" : "var(--red-line)"}` }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontSize: "13px", fontWeight: 700, color: formData.show_billing ? "#059669" : "#dc2626", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: 700, color: formData.show_billing ? "var(--green)" : "var(--red)", display: "flex", alignItems: "center", gap: "6px" }}>
                         <Wallet size={15} />
                         Client Billing Dashboard Access
                       </div>
-                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                      <div style={{ fontSize: "12.5px", color: "var(--ink-3)", marginTop: "2px" }}>
                         {formData.show_billing ? "Client can view message funds, wallet balance & rates." : "Billing tab and rates will be completely hidden from this client."}
                       </div>
                     </div>
@@ -1844,7 +1779,7 @@ export default function UsersManagementPage() {
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          backgroundColor: formData.show_billing ? "#10b981" : "#cbd5e1",
+                          backgroundColor: formData.show_billing ? "var(--green)" : "var(--line-strong)",
                           transition: "0.2s",
                           borderRadius: "24px",
                         }}
@@ -1859,7 +1794,7 @@ export default function UsersManagementPage() {
                             backgroundColor: "white",
                             transition: "0.2s",
                             borderRadius: "50%",
-                            boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                            boxShadow: "var(--shadow-sm)",
                           }}
                         />
                       </span>
@@ -1875,11 +1810,11 @@ export default function UsersManagementPage() {
                   style={{
                     padding: "10px 16px",
                     borderRadius: "10px",
-                    background: "#f1f5f9",
+                    background: "var(--sunken)",
                     border: "none",
-                    color: "#475569",
+                    color: "var(--ink-2)",
                     fontWeight: 600,
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     cursor: "pointer",
                   }}
                 >
@@ -1891,13 +1826,13 @@ export default function UsersManagementPage() {
                   style={{
                     padding: "10px 22px",
                     borderRadius: "10px",
-                    background: "linear-gradient(135deg, #002277 0%, #1e40af 100%)",
+                    background: "var(--royal)",
                     border: "none",
                     color: "#ffffff",
                     fontWeight: 700,
-                    fontSize: "13.5px",
+                    fontSize: "14px",
                     cursor: "pointer",
-                    boxShadow: "0 4px 12px rgba(0, 34, 119, 0.25)",
+                    boxShadow: "var(--shadow-sm)",
                   }}
                 >
                   {submitting ? "Saving..." : "Save All Changes"}
