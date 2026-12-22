@@ -5,11 +5,10 @@ export default function BrandLogo({ size = 36, showText = false }) {
     <span className="brand">
       <img
         className="brand-mark"
-        src="/mark.webp"
+        src="/logo-mark.webp"
         alt={showText ? "" : brand.name}
         width={size}
         height={size}
-        style={{ borderRadius: Math.round(size * 0.26) }}
       />
       {showText && (
         <span className="brand-words">

@@ -1,583 +1,664 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { getContacts, getMessages, markMessagesAsRead } from "../lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { UserPlus } from "lucide-react";
+import {
+  addContact, assignContact, deleteContact, deleteMessage, getChatCampaigns, getChats, getClientsDropdown, getMessages,
+  getTemplates, markChatUnread, markMessagesAsRead, newRequestKey, pinChat, sendMedia, sendMessage,
+} from "../lib/api";
 import { getSocket } from "../lib/socket";
-import { isMessageForWorkspace } from "../lib/session";
-import ChatSidebar from "./components/ChatSidebar";
-import ChatWindow from "./components/ChatWindow";
-import { MessageCircle, ShieldCheck, Zap, Lock, UserPlus, Phone, X, Search } from "lucide-react";
-import BrandLogo from "../components/BrandLogo";
+import { getUser, getWorkspaceId, isMasterUser, isMessageForWorkspace } from "../lib/session";
 import { useToast } from "../components/ToastProvider";
+import BrandLogo from "../components/BrandLogo";
+import ChatList from "./components/ChatList";
+import ChatWindow from "./components/ChatWindow";
+import NewChatModal from "./components/NewChatModal";
+import ConfirmModal from "./components/ConfirmModal";
+import { DAY_MS, displayName, mergeMessage, sameMessage, sortChats } from "./lib";
+import "./chat.css";
 
-const isSameMessage = (existing, incoming) =>
-  (existing.id != null &&
-    incoming.id != null &&
-    String(existing.id) === String(incoming.id)) ||
-  (existing.meta_message_id &&
-    incoming.meta_message_id &&
-    existing.meta_message_id === incoming.meta_message_id);
+const LIST_PAGE = 40;
+const THREAD_PAGE = 60;
+const EMPTY = { messages: [], window: null, hasMore: false, loading: true, error: "" };
+const isPhone = () => window.innerWidth <= 768;
+const errorText = (err, fallback) => err.response?.data?.error || fallback;
 
 export default function ChatPage() {
-  const [contacts, setContacts] = useState([]);
-  const [selectedContact, setSelectedContact] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [windowInfo, setWindowInfo] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [messagesLoading, setMessagesLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState("all");
-  const [currentUser, setCurrentUser] = useState(null);
-  const [activeClientId, setActiveClientId] = useState(null);
-  const [adminScope, setAdminScope] = useState("all");
-  const [adminClientFilter, setAdminClientFilter] = useState("all");
-  const [clientsList, setClientsList] = useState([]);
-
-  // New 1-to-1 Chat State
-  const [showNewChatModal, setShowNewChatModal] = useState(false);
-  const [newChatPhone, setNewChatPhone] = useState("");
-  const [newChatName, setNewChatName] = useState("");
-  const [newChatLoading, setNewChatLoading] = useState(false);
-
   const { showSuccess, showError } = useToast();
+  const [view, setView] = useState(null); // { campaign, filter, scope, client }
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [chats, setChats] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [listState, setListState] = useState("loading"); // loading, ready, more, error
+  const [campaigns, setCampaigns] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [thread, setThread] = useState(EMPTY);
+  const [showNew, setShowNew] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const [master, setMaster] = useState(false); // master admin looking at all clients
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const u = localStorage.getItem("user");
-      if (u) setCurrentUser(JSON.parse(u));
-      setActiveClientId(localStorage.getItem("active_client_id"));
-    }
+  const chatsRef = useRef([]);
+  const threads = useRef(new Map());
+  const openId = useRef(null);
+  const listRequest = useRef(0);
+  const queues = useRef(new Map());
+  const pushed = useRef(false);
+  const autoOpen = useRef(false);
+
+  const commitChats = useCallback((fn) => {
+    const next = fn(chatsRef.current);
+    if (next === chatsRef.current) return;
+    chatsRef.current = next;
+    setChats(next);
   }, []);
 
-  const isMasterAdmin = currentUser?.role === "master_admin" && !activeClientId;
-
-  useEffect(() => {
-    if (isMasterAdmin) {
-      import("../lib/api").then(({ getClientsDropdown }) => {
-        getClientsDropdown()
-          .then((res) => {
-            const rawList = res.data?.clients || (Array.isArray(res.data) ? res.data : []);
-            // Filter strictly for client accounts, exclude Master Admin (Piyush Assudani)
-            const filtered = rawList.filter(
-              (c) => c.role !== "master_admin" && c.username?.toLowerCase() !== "piyushassudani"
-            );
-            setClientsList(filtered);
-          })
-          .catch((err) => console.error("Failed to load clients dropdown:", err));
-      });
-    }
-  }, [isMasterAdmin]);
-
-  // Fetch contacts with multi-tenant filtering
-  const fetchContacts = useCallback(async () => {
-    try {
-      const params = {};
-      if (adminScope !== "all") {
-        params.scope = adminScope;
-      }
-      if (adminClientFilter && adminClientFilter !== "all") {
-        params.client_id = adminClientFilter;
-      }
-      const res = await getContacts(params);
-      setContacts(res.data);
-    } catch (err) {
-      console.error("Failed to fetch contacts:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [adminScope, adminClientFilter]);
-
-  // Assign an unassigned contact to a client
-  const handleAssignContact = async (contactId, userId) => {
-    try {
-      const { assignContact } = await import("../lib/api");
-      const res = await assignContact(contactId, userId);
-      const updatedContact = res.data.contact;
-
-      setContacts((prev) =>
-        prev.map((c) =>
-          c.id === contactId
-            ? { ...c, user_id: updatedContact.user_id, client_owner_name: updatedContact.client_owner_name }
-            : c
-        )
-      );
-
-      if (selectedContact?.id === contactId) {
-        setSelectedContact((prev) => ({
-          ...prev,
-          user_id: updatedContact.user_id,
-          client_owner_name: updatedContact.client_owner_name,
-        }));
-      }
-
-      showSuccess(res.data.message || "Contact assignment updated.");
-    } catch (err) {
-      console.error("Failed to assign contact:", err);
-      showError(err.response?.data?.error || "Failed to assign contact.");
-    }
-  };
-
-  // Fetch messages for a contact
-  const openContactId = useRef(null);
-  const fetchMessages = useCallback(async (contactId) => {
-    openContactId.current = contactId;
-    setMessagesLoading(true);
-    setMessages([]);
-    setWindowInfo(null);
-    try {
-      const res = await getMessages(contactId);
-      // Another chat was opened while this one was loading
-      if (openContactId.current !== contactId) return;
-      setMessages(res.data.messages);
-      setWindowInfo(res.data.window);
-    } catch (err) {
-      console.error("Failed to fetch messages:", err);
-    } finally {
-      if (openContactId.current === contactId) setMessagesLoading(false);
-    }
-  }, []);
-
-  const markContactRead = useCallback(async (contactId) => {
-    try {
-      await markMessagesAsRead(contactId);
-      setContacts((prev) =>
-        prev.map((contact) =>
-          String(contact.id) === String(contactId)
-            ? { ...contact, unread_count: 0 }
-            : contact
-        )
-      );
-    } catch (err) {
-      console.error("Failed to mark messages as read:", err);
-      await fetchContacts();
-    }
-  }, [fetchContacts]);
-
-  // Select a contact
-  const handleSelectContact = useCallback(
-    async (contact) => {
-      setSelectedContact(contact);
-      fetchMessages(contact.id);
-      await markContactRead(contact.id);
-    },
-    [fetchMessages, markContactRead]
+  const patchChat = useCallback(
+    (id, patch) =>
+      commitChats((prev) => {
+        const i = prev.findIndex((c) => String(c.id) === String(id));
+        if (i === -1) return prev;
+        const next = prev.slice();
+        next[i] = { ...prev[i], ...(typeof patch === "function" ? patch(prev[i]) : patch) };
+        return sortChats(next);
+      }),
+    [commitChats]
   );
 
-  // Delete a contact
-  const handleDeleteContact = useCallback(async (contactId) => {
-    if (!window.confirm("Are you sure you want to delete this contact and all their messages?")) return;
-    
-    try {
-      const { deleteContact } = await import("../lib/api");
-      await deleteContact(contactId);
-      setContacts((prev) => prev.filter((c) => c.id !== contactId));
-      if (selectedContact?.id === contactId) {
-        setSelectedContact(null);
-        setMessages([]);
-      }
-      showSuccess("Contact deleted successfully.");
-    } catch (err) {
-      console.error("Failed to delete contact:", err);
-      showError(err.response?.data?.error || "Failed to delete contact. Please try again.");
-    }
-  }, [selectedContact, showSuccess, showError]);
-
-  const handleStartNewChat = async (e) => {
-    if (e) e.preventDefault();
-    if (!newChatPhone.trim()) return;
-
-    setNewChatLoading(true);
-    try {
-      const { default: api } = await import("../lib/api");
-      const res = await api.post("/api/contacts", {
-        phone_number: newChatPhone.trim(),
-        name: newChatName.trim() || undefined,
-      });
-
-      const contactData = res.data?.contact;
-      if (contactData) {
-        setContacts((prev) => {
-          const exists = prev.some((c) => String(c.id) === String(contactData.id));
-          return exists ? prev : [contactData, ...prev];
-        });
-        handleSelectContact(contactData);
-        setShowNewChatModal(false);
-        setNewChatPhone("");
-        setNewChatName("");
-        showSuccess(res.data.message || "Conversation ready!");
-      }
-    } catch (err) {
-      console.error("Failed to start new chat:", err);
-      showError(err.response?.data?.error || "Failed to start conversation. Please check the number.");
-    } finally {
-      setNewChatLoading(false);
-    }
-  };
-
-  // Initial load
-  useEffect(() => {
-    fetchContacts();
-  }, [fetchContacts]);
-
-  const openedFromLink = useRef(null);
-  // Auto-select contact from URL parameter (e.g. /chat?contact=123)
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const targetContactId = params.get("contact") || params.get("contactId");
-    if (targetContactId && openedFromLink.current !== targetContactId && !loading) {
-      openedFromLink.current = targetContactId;
-      const found = contacts.find(
-        (c) => String(c.id) === String(targetContactId) || c.phone_number === targetContactId
-      );
-      if (found) {
-        if (String(selectedContact?.id) !== String(found.id)) {
-          handleSelectContact(found);
-        }
-      } else if (!loading) {
-        // Fetch contact directly if not in initial list
-        import("../lib/api").then(({ getContact }) => {
-          getContact(targetContactId)
-            .then((res) => {
-              if (res.data) {
-                setContacts((prev) => [res.data, ...prev.filter(c => c.id !== res.data.id)]);
-                handleSelectContact(res.data);
-              }
-            })
-            .catch(() => {});
-        });
-      }
-    }
-  }, [contacts, loading, selectedContact, handleSelectContact]);
-
-  // Socket.io real-time updates
-  useEffect(() => {
-    const socket = getSocket();
-
-    const handleNewMessage = (msg) => {
-      if (!isMessageForWorkspace(msg)) return;
-
-      // Update messages if viewing this contact's chat
-      const isSelectedContact =
-        selectedContact &&
-        String(msg.contact_id) === String(selectedContact.id);
-      if (isSelectedContact) {
-        setMessages((prev) => {
-          if (prev.some((existing) => isSameMessage(existing, msg))) return prev;
-          return [...prev, msg];
-        });
-
-        // If inbound, update window info
-        if (msg.direction === "inbound") {
-          setWindowInfo((prev) => ({
-            ...prev,
-            open: true,
-            last_inbound_at: msg.timestamp,
-            expires_at: new Date(
-              new Date(msg.timestamp).getTime() + 24 * 60 * 60 * 1000
-            ).toISOString(),
-          }));
-          
-          markContactRead(msg.contact_id);
-        }
-      }
-
-      
-      setContacts((prev) => {
-        const idx = prev.findIndex((c) => c.id === msg.contact_id);
-        if (idx === -1) {
-          
-          return [
-            {
-              id: msg.contact_id,
-              phone_number: msg.contact_phone,
-              name: msg.contact_name || msg.contact_phone || "Customer",
-              last_message: msg.message_body,
-              last_message_direction: msg.direction,
-              last_message_time: msg.timestamp,
-              unread_count: msg.direction === "inbound" ? 1 : 0,
-            },
-            ...prev,
-          ];
-        }
-
-        const updated = [...prev];
-        const contact = {
-          ...updated[idx],
-          last_message: msg.message_body,
-          last_message_direction: msg.direction,
-          last_message_time: msg.timestamp,
-        };
-
-        
-        if (
-          msg.direction === "inbound" &&
-          !isSelectedContact
-        ) {
-          contact.unread_count = (contact.unread_count || 0) + 1;
-        }
-
-        if (msg.direction === "inbound") {
-          contact.last_inbound_time = msg.timestamp;
-        }
-
-        
-        updated.splice(idx, 1);
-        return [contact, ...updated];
-      });
-
-      // Silently re-sync contacts directory from server
-      fetchContacts();
-    };
-
-    const handleStatusUpdate = (data) => {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.meta_message_id === data.meta_message_id
-            ? { ...m, status: data.status }
-            : m
-        )
-      );
-    };
-
-    const handleMessageDeleted = (data) => {
-      setMessages((prev) =>
-        prev.filter((message) => String(message.id) !== String(data.id))
-      );
-    };
-
-    socket.on("new_message", handleNewMessage);
-    socket.on("message_status", handleStatusUpdate);
-    socket.on("message_deleted", handleMessageDeleted);
-
-    return () => {
-      socket.off("new_message", handleNewMessage);
-      socket.off("message_status", handleStatusUpdate);
-      socket.off("message_deleted", handleMessageDeleted);
-    };
-  }, [markContactRead, selectedContact, fetchContacts]);
-
-  
-  const handleMessageSent = useCallback((newMsg) => {
-    setMessages((prev) =>
-      prev.some((existing) => isSameMessage(existing, newMsg))
-        ? prev
-        : [...prev, newMsg]
-    );
+  const updateThread = useCallback((id, fn) => {
+    const next = fn(threads.current.get(String(id)) || EMPTY);
+    threads.current.set(String(id), next);
+    if (openId.current === String(id)) setThread(next);
   }, []);
 
-  const handleMessageDeleted = useCallback((messageId) => {
-    setMessages((prev) =>
-      prev.filter((message) => String(message.id) !== String(messageId))
-    );
-    fetchContacts();
-  }, [fetchContacts]);
+  // ---- chat list
+  const params = useMemo(() => {
+    if (!view) return null;
+    const p = { limit: LIST_PAGE, filter: view.filter };
+    if (view.campaign) p.campaign_id = view.campaign;
+    if (search) p.q = search;
+    if (view.scope !== "all") p.scope = view.scope;
+    if (view.client !== "all") p.client_id = view.client;
+    return p;
+  }, [view, search]);
 
-  
-  const filteredContacts = contacts.filter((c) => {
-    // Search filter
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchesSearch = 
-        c.phone_number?.toLowerCase().includes(q) ||
-        c.name?.toLowerCase().includes(q) ||
-        c.last_message?.toLowerCase().includes(q);
-      if (!matchesSearch) return false;
-    }
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(query.trim()), query ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [query]);
 
-    // Category filter
-    switch (activeFilter) {
-      case "unread":
-        return (c.unread_count || 0) > 0;
-      case "read":
-        return (c.unread_count || 0) === 0;
-      case "window_open":
-        if (!c.last_inbound_time) return false;
-        return new Date() - new Date(c.last_inbound_time) < 24 * 60 * 60 * 1000;
-      default:
-        return true;
+  const loadChats = useCallback(async () => {
+    if (!params) return;
+    const request = ++listRequest.current;
+    setListState("loading");
+    try {
+      const { data } = await getChats(params);
+      if (request !== listRequest.current) return;
+      commitChats(() => data.chats);
+      setHasMore(data.has_more);
+      setListState("ready");
+    } catch (err) {
+      if (request === listRequest.current) setListState("error");
     }
-  });
+  }, [params, commitChats]);
+
+  useEffect(() => {
+    loadChats();
+  }, [loadChats]);
+
+  const loadMore = useCallback(async () => {
+    if (!params || listState !== "ready" || !hasMore) return;
+    const request = listRequest.current;
+    setListState("more");
+    try {
+      const { data } = await getChats({ ...params, offset: chatsRef.current.length });
+      if (request !== listRequest.current) return;
+      commitChats((prev) => {
+        const known = new Set(prev.map((c) => c.id));
+        return [...prev, ...data.chats.filter((c) => !known.has(c.id))];
+      });
+      setHasMore(data.has_more);
+      setListState("ready");
+    } catch {
+      if (request === listRequest.current) setListState("ready");
+    }
+  }, [params, listState, hasMore, commitChats]);
+
+  /** Brings the top of the list up to date without touching what is already scrolled in. */
+  const refreshTop = useCallback(async () => {
+    if (!params) return;
+    const request = listRequest.current;
+    try {
+      const { data } = await getChats(params);
+      if (request !== listRequest.current) return;
+      commitChats((prev) => {
+        const fresh = new Set(data.chats.map((c) => c.id));
+        return sortChats([...data.chats, ...prev.filter((c) => !fresh.has(c.id))]);
+      });
+      if (chatsRef.current.length <= data.chats.length) setHasMore(data.has_more);
+    } catch {}
+  }, [params, commitChats]);
+
+  const loadCampaigns = useCallback(() => {
+    getChatCampaigns().then((res) => setCampaigns(res.data || [])).catch(() => {});
+  }, []);
+
+  // ---- address bar: links open the right chats, and Back closes a chat on a phone
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const writeUrl = useCallback((contactId, push) => {
+    const v = viewRef.current;
+    const p = new URLSearchParams();
+    if (v?.campaign) p.set("campaign", v.campaign);
+    if (v && v.filter !== "all") p.set("filter", v.filter);
+    if (contactId) p.set("contact", contactId);
+    const url = `/chat${p.size ? `?${p}` : ""}`;
+    window.history[push ? "pushState" : "replaceState"](null, "", url);
+  }, []);
+
+  // ---- one chat
+  const markRead = useCallback(
+    (id) => {
+      patchChat(id, { unread_count: 0 });
+      markMessagesAsRead(id).catch(() => {});
+    },
+    [patchChat]
+  );
+
+  const loadThread = useCallback(
+    async (id) => {
+      try {
+        const { data } = await getMessages(id, THREAD_PAGE);
+        updateThread(id, (prev) => {
+          const first = data.messages[0]?.timestamp;
+          const older = first ? prev.messages.filter((m) => m.timestamp && new Date(m.timestamp) < new Date(first) && !data.messages.some((d) => sameMessage(d, m))) : [];
+          const waiting = prev.messages.filter((m) => String(m.id).startsWith("tmp-") && !data.messages.some((d) => sameMessage(d, m)));
+          return {
+            messages: [...older, ...data.messages, ...waiting],
+            window: data.window,
+            hasMore: older.length ? prev.hasMore : data.messages.length === THREAD_PAGE,
+            loading: false,
+            error: "",
+          };
+        });
+      } catch (err) {
+        updateThread(id, (prev) => ({ ...prev, loading: false, error: prev.messages.length ? "" : errorText(err, "Could not load this chat.") }));
+      }
+    },
+    [updateThread]
+  );
+
+  const loadOlder = useCallback(
+    async (limit = THREAD_PAGE) => {
+      const id = openId.current;
+      const current = threads.current.get(id);
+      if (!current?.hasMore) return;
+      const offset = current.messages.filter((m) => !String(m.id).startsWith("tmp-")).length;
+      const { data } = await getMessages(id, limit, offset);
+      updateThread(id, (prev) => ({
+        ...prev,
+        messages: [...data.messages.filter((m) => !prev.messages.some((p) => sameMessage(p, m))), ...prev.messages],
+        hasMore: data.messages.length === limit,
+      }));
+    },
+    [updateThread]
+  );
+
+  const openChat = useCallback(
+    (contact, { fromUrl = false } = {}) => {
+      const id = String(contact.id);
+      const wasOpen = !!openId.current;
+      openId.current = id;
+      setSelected(contact);
+      const cached = threads.current.get(id);
+      setThread(cached || EMPTY); // a chat you already opened shows at once
+      loadThread(id);
+      markRead(id);
+      if (!fromUrl) {
+        const push = isPhone() && !wasOpen;
+        if (push) pushed.current = true;
+        writeUrl(id, push);
+      }
+    },
+    [loadThread, markRead, writeUrl]
+  );
+
+  const clearOpen = useCallback(() => {
+    openId.current = null;
+    pushed.current = false;
+    setSelected(null);
+  }, []);
+
+  const closeChat = useCallback(() => {
+    if (pushed.current) window.history.back();
+    else {
+      clearOpen();
+      writeUrl(null);
+    }
+  }, [clearOpen, writeUrl]);
+
+  const openById = useCallback(
+    async (id, options) => {
+      const known = chatsRef.current.find((c) => String(c.id) === String(id));
+      if (known) return openChat(known, options);
+      try {
+        const { data } = await getChats({ contact_id: id });
+        if (data.chats[0]) openChat(data.chats[0], options);
+      } catch {}
+    },
+    [openChat]
+  );
+
+  // ---- first load
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const campaign = p.get("campaign");
+    const contact = p.get("contact") || p.get("contactId");
+    const filter = p.get("filter");
+    setMaster(isMasterUser() && !getWorkspaceId());
+    setView({ campaign: campaign || null, filter: ["unread", "open", "replied"].includes(filter) ? filter : "all", scope: "all", client: "all" });
+    if (contact) openById(contact, { fromUrl: true });
+    else autoOpen.current = !!campaign && !isPhone();
+    loadCampaigns();
+    if (isMasterUser() && !getWorkspaceId()) {
+      getClientsDropdown().then((res) => setClients((res.data?.clients || []).filter((c) => !isMasterUser(c)))).catch(() => {});
+    }
+    // Runs once: later changes come from clicks, not from the address bar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A master admin looking at every client needs the templates of the client whose chat is open
+  const owner = master ? selected?.user_id || "" : "";
+  useEffect(() => {
+    let current = true;
+    getTemplates(undefined, owner)
+      .then((res) => current && setTemplates(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [owner]);
+
+  useEffect(() => {
+    if (autoOpen.current && listState === "ready") {
+      autoOpen.current = false;
+      if (chats[0] && !openId.current) openChat(chats[0]);
+    }
+  }, [listState, chats, openChat]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const id = new URLSearchParams(window.location.search).get("contact");
+      if (!id) clearOpen();
+      else if (id !== openId.current) openById(id, { fromUrl: true });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [clearOpen, openById]);
+
+  const changeView = useCallback(
+    (patch) => {
+      const next = { ...viewRef.current, ...patch };
+      viewRef.current = next;
+      setView(next);
+      if (!pushed.current) writeUrl(openId.current);
+    },
+    [writeUrl]
+  );
+
+  // ---- live updates. Events are collected and drawn together, so a campaign sending
+  // hundreds of messages does not redraw the screen hundreds of times.
+  const live = useRef({});
+  live.current = { refreshTop, loadThread, markRead, loadCampaigns, patchChat, updateThread, commitChats };
+
+  useEffect(() => {
+    const socket = getSocket();
+    let incoming = [];
+    let flushTimer = null;
+    let topTimer = null;
+    let campaignTimer = null;
+    const visible = () => document.visibilityState === "visible";
+    const refreshSoon = () => {
+      topTimer = topTimer || setTimeout(() => { topTimer = null; live.current.refreshTop(); }, 1200);
+    };
+
+    const flush = () => {
+      flushTimer = null;
+      const batch = incoming;
+      incoming = [];
+      const byChat = new Map();
+      batch.forEach((m) => byChat.set(String(m.contact_id), [...(byChat.get(String(m.contact_id)) || []), m]));
+
+      let missing = false;
+      live.current.commitChats((prev) => {
+        const next = prev.slice();
+        byChat.forEach((messages, id) => {
+          const i = next.findIndex((c) => String(c.id) === id);
+          if (i === -1) return void (missing = true);
+          const last = messages.at(-1);
+          const inbound = messages.filter((m) => m.direction === "inbound");
+          const reading = openId.current === id && visible();
+          next[i] = {
+            ...next[i],
+            last_message: last.message_body,
+            last_message_direction: last.direction,
+            last_message_status: last.status,
+            last_meta_message_id: last.meta_message_id,
+            last_message_time: last.timestamp,
+            ...(inbound.length ? { last_inbound_time: inbound.at(-1).timestamp } : {}),
+            unread_count: reading ? 0 : Number(next[i].unread_count || 0) + inbound.length,
+          };
+        });
+        return sortChats(next);
+      });
+      if (missing) refreshSoon();
+
+      byChat.forEach((messages, id) => {
+        if (!threads.current.has(id)) return;
+        live.current.updateThread(id, (t) => {
+          const lastIn = messages.filter((m) => m.direction === "inbound").at(-1);
+          return {
+            ...t,
+            messages: messages.reduce(mergeMessage, t.messages),
+            window: lastIn
+              ? { open: true, last_inbound_at: lastIn.timestamp, expires_at: new Date(new Date(lastIn.timestamp).getTime() + DAY_MS).toISOString() }
+              : t.window,
+          };
+        });
+        if (openId.current === id && visible() && messages.some((m) => m.direction === "inbound")) live.current.markRead(id);
+      });
+    };
+
+    const onMessage = (msg) => {
+      if (!isMessageForWorkspace(msg)) return;
+      incoming.push(msg);
+      flushTimer = flushTimer || setTimeout(flush, 120);
+      if (msg.direction === "inbound") {
+        campaignTimer = campaignTimer || setTimeout(() => { campaignTimer = null; live.current.loadCampaigns(); }, 4000);
+      }
+    };
+    const onStatus = (data) => {
+      const id = String(data.contact_id);
+      const t = threads.current.get(id);
+      if (t?.messages.some((m) => m.meta_message_id === data.meta_message_id)) {
+        live.current.updateThread(id, (prev) => ({
+          ...prev,
+          messages: prev.messages.map((m) =>
+            m.meta_message_id === data.meta_message_id ? { ...m, status: data.status, error_message: data.error_message || m.error_message } : m
+          ),
+        }));
+      }
+      const row = chatsRef.current.find((c) => String(c.id) === id);
+      if (row && row.last_meta_message_id === data.meta_message_id) live.current.patchChat(id, { last_message_status: data.status });
+    };
+    const onDeleted = (data) => {
+      threads.current.forEach((t, id) => {
+        if (t.messages.some((m) => String(m.id) === String(data.id))) {
+          live.current.updateThread(id, (prev) => ({ ...prev, messages: prev.messages.filter((m) => String(m.id) !== String(data.id)) }));
+        }
+      });
+      refreshSoon();
+    };
+    const onRead = (data) => live.current.patchChat(data.contact_id, { unread_count: data.unread_count });
+    // After a lost connection or a sleeping phone, fetch what was missed
+    const catchUp = () => {
+      refreshSoon();
+      if (openId.current) {
+        live.current.loadThread(openId.current);
+        if (visible()) live.current.markRead(openId.current);
+      }
+    };
+
+    socket.on("new_message", onMessage);
+    socket.on("message_status", onStatus);
+    socket.on("message_deleted", onDeleted);
+    socket.on("chat_read", onRead);
+    socket.io.on("reconnect", catchUp);
+    window.addEventListener("app:resumed", catchUp);
+    return () => {
+      socket.off("new_message", onMessage);
+      socket.off("message_status", onStatus);
+      socket.off("message_deleted", onDeleted);
+      socket.off("chat_read", onRead);
+      socket.io.off("reconnect", catchUp);
+      window.removeEventListener("app:resumed", catchUp);
+      [flushTimer, topTimer, campaignTimer].forEach(clearTimeout);
+    };
+  }, []);
+
+  // ---- sending: the message shows at once and goes out in the order it was typed
+  const dispatch = useCallback(
+    (contact, message, send) => {
+      const id = String(contact.id);
+      const ref = message.client_ref;
+      updateThread(id, (t) => ({ ...t, messages: [...t.messages.filter((m) => m.client_ref !== ref), message] }));
+      patchChat(id, {
+        last_message: message.message_body, last_message_direction: "outbound", last_message_status: "sending",
+        last_meta_message_id: null, last_message_time: message.timestamp,
+      });
+      const run = async () => {
+        try {
+          const { data } = await send();
+          updateThread(id, (t) => ({ ...t, messages: mergeMessage(t.messages, { ...data, client_ref: ref }) }));
+          patchChat(id, (c) => (c.last_message_status === "sending" ? { last_message_status: "sent", last_meta_message_id: data.meta_message_id } : {}));
+        } catch (err) {
+          const closed = err.response?.data?.window_closed;
+          const reason = err.response
+            ? errorText(err, "WhatsApp did not accept this message.")
+            : "No answer from the server. Check your internet, then try again.";
+          updateThread(id, (t) => ({
+            ...t,
+            window: closed ? { ...t.window, open: false } : t.window,
+            messages: t.messages.map((m) => (m.client_ref === ref && !m.meta_message_id ? { ...m, status: "failed", error_message: reason } : m)),
+          }));
+          patchChat(id, (c) => (c.last_message_status === "sending" ? { last_message_status: "failed" } : {}));
+        }
+      };
+      const queue = (queues.current.get(id) || Promise.resolve()).then(run);
+      queues.current.set(id, queue);
+    },
+    [updateThread, patchChat]
+  );
+
+  const handleSend = useCallback(
+    (contact, { text = "", file = null, quote = null, ref = newRequestKey() }) => {
+      const options = { replyTo: quote?.id, clientRef: ref };
+      const kind = file ? (["image", "video", "audio"].find((k) => file.type.startsWith(`${k}/`)) || "document") : null;
+      dispatch(
+        contact,
+        {
+          id: `tmp-${ref}`,
+          client_ref: ref,
+          contact_id: contact.id,
+          direction: "outbound",
+          message_body: text || (kind ? `[${kind[0].toUpperCase()}${kind.slice(1)}]` : ""),
+          reply_to_meta_id: quote?.meta_message_id || null,
+          status: "sending",
+          timestamp: new Date().toISOString(),
+          retry: { text, file, quote },
+          ...(file ? { local_url: URL.createObjectURL(file), local_kind: kind, local_name: file.name } : {}),
+        },
+        () => (file ? sendMedia(contact.id, file, { ...options, caption: text }) : sendMessage(contact.id, text, options))
+      );
+    },
+    [dispatch]
+  );
+
+  const handleRetry = useCallback(
+    (message) => {
+      if (selected && message.retry) handleSend(selected, { ...message.retry, ref: message.client_ref });
+    },
+    [selected, handleSend]
+  );
+
+  const handleTemplateSent = useCallback(
+    (saved) => {
+      updateThread(saved.contact_id, (t) => ({ ...t, messages: mergeMessage(t.messages, saved) }));
+    },
+    [updateThread]
+  );
+
+  // ---- actions on a chat
+  const handlePin = useCallback(
+    async (chat) => {
+      patchChat(chat.id, { pinned: !chat.pinned });
+      try {
+        await pinChat(chat.id, !chat.pinned);
+      } catch (err) {
+        patchChat(chat.id, { pinned: chat.pinned });
+        showError(errorText(err, "Could not change the pin."));
+      }
+    },
+    [patchChat, showError]
+  );
+
+  const handleUnread = useCallback(
+    async (chat) => {
+      try {
+        await markChatUnread(chat.id);
+        if (openId.current === String(chat.id)) closeChat();
+        patchChat(chat.id, { unread_count: 1 });
+      } catch (err) {
+        showError(errorText(err, "Could not mark this chat as unread."));
+      }
+    },
+    [patchChat, showError, closeChat]
+  );
+
+  const handleAssign = useCallback(
+    async (chat, userId) => {
+      try {
+        const { data } = await assignContact(chat.id, userId || null);
+        const patch = { user_id: data.contact.user_id, client_owner_name: data.contact.client_owner_name };
+        patchChat(chat.id, patch);
+        setSelected((prev) => (prev?.id === chat.id ? { ...prev, ...patch } : prev));
+        showSuccess(data.message);
+      } catch (err) {
+        showError(errorText(err, "Could not assign this contact."));
+      }
+    },
+    [patchChat, showSuccess, showError]
+  );
+
+  const handleDeleteContact = useCallback(
+    (chat) =>
+      setConfirm({
+        title: `Delete ${displayName(chat)}?`,
+        text: "This removes the contact and the whole conversation from your workspace. It cannot be undone.",
+        action: "Delete contact",
+        run: async () => {
+          await deleteContact(chat.id);
+          commitChats((prev) => prev.filter((c) => c.id !== chat.id));
+          threads.current.delete(String(chat.id));
+          if (openId.current === String(chat.id)) closeChat();
+          showSuccess("Contact deleted.");
+        },
+      }),
+    [commitChats, closeChat, showSuccess]
+  );
+
+  const handleDeleteMessage = useCallback(
+    (message) => {
+      const drop = () =>
+        updateThread(message.contact_id, (t) => ({ ...t, messages: t.messages.filter((m) => m !== message && String(m.id) !== String(message.id)) }));
+      if (String(message.id).startsWith("tmp-")) return drop();
+      setConfirm({
+        title: "Delete this message?",
+        text: "It is removed from this app only. The customer can still see it on WhatsApp.",
+        action: "Delete message",
+        run: async () => {
+          await deleteMessage(message.id);
+          drop();
+          refreshTop();
+        },
+      });
+    },
+    [updateThread, refreshTop]
+  );
+
+  const handleNewChat = async ({ phone, name }) => {
+    const { data } = await addContact({ phone_number: phone, name: name || undefined });
+    const contact = { unread_count: 0, ...data.contact };
+    commitChats((prev) => (prev.some((c) => c.id === contact.id) ? prev : [contact, ...prev]));
+    setShowNew(false);
+    openById(contact.id);
+  };
+
+  const handleContactSaved = useCallback(
+    (contact) => {
+      const patch = { name: contact.name, city: contact.city };
+      patchChat(contact.id, patch);
+      setSelected((prev) => (prev?.id === contact.id ? { ...prev, ...patch } : prev));
+    },
+    [patchChat]
+  );
+
+  const pickCampaign = useCallback((id) => changeView({ campaign: id, filter: id ? "replied" : "all" }), [changeView]);
+  const current = selected && { ...selected, ...(chats.find((c) => c.id === selected.id) || {}) };
+  const readOnly = ["teacher", "viewer"].includes(getUser()?.role);
 
   return (
-    <div className="chat-container" style={{ display: "flex", height: "100%", width: "100%", overflow: "hidden", position: "relative" }}>
-      <div className={`chat-pane-sidebar ${selectedContact ? "mobile-hidden" : ""}`} style={{ height: "100%", display: "flex" }}>
-        <ChatSidebar
-          contacts={filteredContacts}
-          selectedContact={selectedContact}
-          onSelectContact={handleSelectContact}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-          loading={loading}
-          isMasterAdmin={isMasterAdmin}
-          adminScope={adminScope}
-          onScopeChange={setAdminScope}
-          clientsList={clientsList}
-          adminClientFilter={adminClientFilter}
-          onClientFilterChange={setAdminClientFilter}
-          onOpenNewChat={() => setShowNewChatModal(true)}
+    <div className={`ch ${selected ? "has-open" : ""}`}>
+      <ChatList
+        view={view}
+        onView={changeView}
+        query={query}
+        onQuery={setQuery}
+        chats={chats}
+        state={listState}
+        hasMore={hasMore}
+        onMore={loadMore}
+        onReload={loadChats}
+        openId={selected?.id}
+        onOpen={openChat}
+        onPin={handlePin}
+        onUnread={handleUnread}
+        onRead={markRead}
+        onNew={() => setShowNew(true)}
+        campaigns={campaigns}
+        onCampaign={pickCampaign}
+        master={master}
+        clients={clients}
+      />
+
+      {current ? (
+        <ChatWindow
+          key={current.id}
+          contact={current}
+          thread={thread}
+          templates={templates}
+          readOnly={readOnly}
+          master={master}
+          clients={clients}
+          onBack={closeChat}
+          onOlder={loadOlder}
+          onReload={loadThread}
+          onSend={handleSend}
+          onRetry={handleRetry}
+          onTemplateSent={handleTemplateSent}
+          onDeleteMessage={handleDeleteMessage}
+          onDeleteContact={handleDeleteContact}
+          onPin={handlePin}
+          onUnread={handleUnread}
+          onAssign={handleAssign}
+          onContactSaved={handleContactSaved}
+          onCampaign={pickCampaign}
         />
-      </div>
-
-      <div className={`chat-pane-window ${!selectedContact ? "mobile-hidden" : ""}`} style={{ flex: 1, height: "100%", minWidth: 0 }}>
-        {selectedContact ? (
-          <ChatWindow
-            key={selectedContact.id}
-            contact={selectedContact}
-            messages={messages}
-            windowInfo={windowInfo}
-            loading={messagesLoading}
-            onMessageSent={handleMessageSent}
-            onMessageDeleted={handleMessageDeleted}
-            onDeleteContact={handleDeleteContact}
-            onBack={() => setSelectedContact(null)}
-            isMasterAdmin={isMasterAdmin}
-            clientsList={clientsList}
-            onAssignContact={handleAssignContact}
-          />
-        ) : (
-          <div className="chat-window" style={{ flex: 1, width: "100%", height: "100%" }}>
-            <div className="chat-window-empty">
-              <div style={{ marginBottom: "20px" }}>
-                <BrandLogo size={68} iconOnly />
-              </div>
-              <h2 style={{ margin: "0 0 8px" }}>Pick a chat to read it</h2>
-              <p style={{ margin: "0 auto", fontSize: "15px" }}>
-                New replies appear in the list on their own. You can also message a number that is not saved yet.
-              </p>
-              <div style={{ marginTop: "24px" }}>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => setShowNewChatModal(true)}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "10px 20px" }}
-                >
-                  <UserPlus size={18} />
-                  <span>Message a new number</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Start 1-to-1 Chat Modal */}
-      {showNewChatModal && (
-        <div className="modal-overlay" onClick={() => !newChatLoading && setShowNewChatModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "var(--royal-soft)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)" }}>
-                  <UserPlus size={20} />
-                </div>
-                <h2 className="modal-title" style={{ margin: 0, fontSize: "18px" }}>Message a new number</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowNewChatModal(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
-                disabled={newChatLoading}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleStartNewChat}>
-              <div className="form-group" style={{ marginBottom: "16px" }}>
-                <label className="form-label">WhatsApp number</label>
-                <input
-                  type="tel"
-                  className="form-input"
-                  placeholder="e.g., 919876543210 or 9876543210"
-                  value={newChatPhone}
-                  onChange={(e) => setNewChatPhone(e.target.value)}
-                  disabled={newChatLoading}
-                  required
-                  autoFocus
-                />
-                <span style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>
-                  Enter 10-digit number or with country code 91.
-                </span>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: "20px" }}>
-                <label className="form-label">Name (optional)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g., Customer Name"
-                  value={newChatName}
-                  onChange={(e) => setNewChatName(e.target.value)}
-                  disabled={newChatLoading}
-                />
-              </div>
-
-              {/* Quick Matching from Saved Contacts */}
-              {newChatPhone.trim().length >= 2 && (
-                <div style={{ marginBottom: "20px", maxHeight: "160px", overflowY: "auto", border: "1px solid var(--border-color)", borderRadius: "8px", padding: "6px" }}>
-                  <div style={{ fontSize: "12px", fontWeight: "600", color: "var(--text-muted)", padding: "4px 8px" }}>
-                    Already saved
-                  </div>
-                  {contacts
-                    .filter((c) =>
-                      c.phone_number?.includes(newChatPhone.trim()) ||
-                      c.name?.toLowerCase().includes(newChatPhone.trim().toLowerCase())
-                    )
-                    .slice(0, 5)
-                    .map((c) => (
-                      <div
-                        key={c.id}
-                        onClick={() => {
-                          handleSelectContact(c);
-                          setShowNewChatModal(false);
-                          setNewChatPhone("");
-                          setNewChatName("");
-                        }}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          padding: "8px 10px",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          background: "var(--bg-secondary)",
-                          marginBottom: "4px",
-                          fontSize: "13.5px",
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{c.name || "Customer"}</div>
-                          <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>+{c.phone_number}</div>
-                        </div>
-                        <span style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 600 }}>Open chat</span>
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setShowNewChatModal(false)}
-                  disabled={newChatLoading}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={newChatLoading || !newChatPhone.trim()}
-                >
-                  {newChatLoading ? "Opening..." : "Open chat"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      ) : (
+        <section className="ch-window ch-blank">
+          <BrandLogo size={84} />
+          <h2>Pick a chat to read it</h2>
+          <p>New messages appear on the left by themselves. To see one campaign&apos;s replies, choose it at the top of the list.</p>
+          <button type="button" className="btn-primary" onClick={() => setShowNew(true)}>
+            <UserPlus size={18} /> Message a new number
+          </button>
+        </section>
       )}
+
+      {showNew && <NewChatModal onClose={() => setShowNew(false)} onStart={handleNewChat} />}
+      {confirm && <ConfirmModal {...confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
 }

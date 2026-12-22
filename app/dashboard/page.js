@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Plus, Check, CheckCheck } from "lucide-react";
 import { format, isToday, isYesterday, startOfMonth, endOfMonth } from "date-fns";
-import api from "../lib/api";
+import api, { getChatCampaigns } from "../lib/api";
+import RepliesLink from "../components/RepliesLink";
 import { getSocket } from "../lib/socket";
 import { isMessageForWorkspace } from "../lib/session";
 
@@ -78,9 +79,11 @@ export default function DashboardPage() {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState(null);
   const [replies, setReplies] = useState(null);
+  const [campaigns, setCampaigns] = useState([]);
   const [startDate, setStartDate] = useState(() => format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(() => format(endOfMonth(new Date()), "yyyy-MM-dd"));
   const refreshTimer = useRef(null);
+  const replyTimer = useRef(null);
   const latestRequest = useRef(0);
 
   const loadStats = useCallback(
@@ -102,6 +105,7 @@ export default function DashboardPage() {
   );
 
   const loadReplies = useCallback(async () => {
+    getChatCampaigns().then((res) => setCampaigns((res.data || []).filter((c) => c.people > 0).slice(0, 4))).catch(() => {});
     try {
       const res = await api.get("/api/messages/inbound");
       setReplies(Array.isArray(res.data) ? res.data.slice(0, 6) : []);
@@ -130,7 +134,12 @@ export default function DashboardPage() {
     };
     const onMessage = (msg) => {
       if (!isMessageForWorkspace(msg)) return;
-      if (msg.direction === "inbound") loadReplies();
+      if (msg.direction === "inbound" && !replyTimer.current) {
+        replyTimer.current = setTimeout(() => {
+          replyTimer.current = null;
+          loadReplies();
+        }, 800);
+      }
       refreshSoon();
     };
 
@@ -143,6 +152,8 @@ export default function DashboardPage() {
       socket.off("campaign_progress", refreshSoon);
       clearTimeout(refreshTimer.current);
       refreshTimer.current = null;
+      clearTimeout(replyTimer.current);
+      replyTimer.current = null;
     };
   }, [loadStats, loadReplies]);
 
@@ -204,6 +215,23 @@ export default function DashboardPage() {
               <Link href="/contacts" className="fact-row">Contact lists <b>{count(stats.totalLists)}</b></Link>
             </section>
           </div>
+
+          {campaigns.length > 0 && (
+            <section className="panel" style={{ marginTop: "18px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
+                <h2 className="panel-title">Replies to your latest campaigns</h2>
+                <Link href="/campaigns" style={{ color: "var(--royal)", fontSize: "14px", fontWeight: 600, textDecoration: "none" }}>All campaigns</Link>
+              </div>
+              <div className="reply-campaigns">
+                {campaigns.map((c) => (
+                  <div key={c.id}>
+                    <p className="one-line" title={c.name}><strong>{c.name}</strong> to {count(c.people)}</p>
+                    <RepliesLink campaign={c} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="panel" style={{ marginTop: "18px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px", marginBottom: "6px" }}>

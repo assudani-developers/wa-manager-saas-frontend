@@ -20,6 +20,8 @@ import {
 import AccountHealthModal from "./AccountHealthModal";
 import BrandLogo from "./BrandLogo";
 import { getSocket } from "../lib/socket";
+import { alertNewMessage } from "../lib/alerts";
+import { displayName, previewText } from "../chat/lib";
 import { getMe } from "../lib/api";
 import { clearSession, isMessageForWorkspace } from "../lib/session";
 
@@ -55,9 +57,13 @@ export default function SidebarNav() {
 
     const handleNewMessage = (msg) => {
       if (!isMessageForWorkspace(msg)) return;
-      if (pathname !== "/chat" && msg.direction === "inbound") {
-        setHasNewChat(true);
-      }
+      if (msg.direction !== "inbound") return;
+      if (pathname !== "/chat") setHasNewChat(true);
+      alertNewMessage({
+        name: displayName({ name: msg.contact_name, phone_number: msg.contact_phone }),
+        text: previewText(msg.message_body),
+        contactId: msg.contact_id,
+      });
     };
 
     const handleCampaign = () => {

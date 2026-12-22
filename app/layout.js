@@ -24,9 +24,9 @@ export const metadata = {
   title: { default: brand.name, template: `%s | ${brand.name}` },
   description: `${brand.tagline}. By ${brand.company}.`,
   icons: {
-    icon: "/mark.webp",
-    shortcut: "/favicon.ico",
-    apple: "/mark.webp",
+    icon: "/logo-mark.webp",
+    shortcut: "/favicon.ico?v=2",
+    apple: "/logo-mark.webp",
   },
 };
 

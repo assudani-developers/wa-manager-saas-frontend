@@ -7,6 +7,8 @@ import api, { getCampaigns, deleteCampaign } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../components/ToastProvider";
+import RepliesLink from "../components/RepliesLink";
+import { isMessageForWorkspace } from "../lib/session";
 
 export default function CampaignsPage() {
   const { showSuccess, showError } = useToast();
@@ -165,11 +167,21 @@ export default function CampaignsPage() {
       throttledSync();
     };
 
+    // A new customer message may be a reply to one of these campaigns
+    let replyTimer = null;
+    const handleReply = (msg) => {
+      if (msg.direction !== "inbound" || !isMessageForWorkspace(msg)) return;
+      replyTimer = replyTimer || setTimeout(() => { replyTimer = null; fetchCampaigns(true); }, 1500);
+    };
+
+    socket.on("new_message", handleReply);
     socket.on("campaign_progress", handleCampaignProgress);
     socket.on("message_status", handleMessageStatus);
     socket.on("campaign_status_changed", handleCampaignStatusChanged);
 
     return () => {
+      clearTimeout(replyTimer);
+      socket.off("new_message", handleReply);
       socket.off("campaign_progress", handleCampaignProgress);
       socket.off("message_status", handleMessageStatus);
       socket.off("campaign_status_changed", handleCampaignStatusChanged);
@@ -333,7 +345,7 @@ export default function CampaignsPage() {
             {campaigns.map((campaign) => (
               <div
                 key={campaign.id}
-                className="ui-card animate-fade-in"
+                className="ui-card"
                 style={{ display: "flex", flexDirection: "column" }}
               >
                 <div className="ui-card-header">
@@ -464,6 +476,8 @@ export default function CampaignsPage() {
                     <div className="campaign-stat-label failed">Failed</div>
                   </div>
                 </div>
+
+                {campaign.status !== "scheduled" && <RepliesLink campaign={campaign} />}
 
                 <div
                   style={{

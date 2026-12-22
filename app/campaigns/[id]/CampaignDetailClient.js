@@ -27,6 +27,8 @@ import api, { normalizeMediaUrl } from "../../lib/api";
 import { getSocket } from "../../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../../components/ToastProvider";
+import RepliesLink from "../../components/RepliesLink";
+import { isMessageForWorkspace } from "../../lib/session";
 
 export default function CampaignDetailPage() {
   const { id } = useParams();
@@ -148,11 +150,21 @@ export default function CampaignDetailPage() {
       }
     };
 
+    // A new customer message may be a reply to this campaign
+    let replyTimer = null;
+    const handleReply = (msg) => {
+      if (msg.direction !== "inbound" || !isMessageForWorkspace(msg)) return;
+      replyTimer = replyTimer || setTimeout(() => { replyTimer = null; fetchData(true); }, 1500);
+    };
+
+    socket.on("new_message", handleReply);
     socket.on("campaign_progress", handleCampaignUpdate);
     socket.on("message_status", handleMessageStatus);
     socket.on("campaign_status_changed", handleCampaignStatusChanged);
 
     return () => {
+      clearTimeout(replyTimer);
+      socket.off("new_message", handleReply);
       socket.off("campaign_progress", handleCampaignUpdate);
       socket.off("message_status", handleMessageStatus);
       socket.off("campaign_status_changed", handleCampaignStatusChanged);
@@ -255,6 +267,7 @@ export default function CampaignDetailPage() {
   const deliveredCount = categoryCounts.delivered;
   const sentCount = categoryCounts.sent;
   const failedCount = categoryCounts.failed;
+  const repliedCount = Number(campaign?.reply_count || 0);
 
   const engagementRate = deliveredCount > 0 ? ((readCount / deliveredCount) * 100).toFixed(1) : "0.0";
   const deliveryRate = sentCount > 0 ? ((deliveredCount / sentCount) * 100).toFixed(1) : "0.0";
@@ -340,6 +353,10 @@ export default function CampaignDetailPage() {
   const filteredRecipients = useMemo(() => {
     if (filter === "all") return recipients;
     if (filter === "failed") return recipients.filter((r) => r.status === "failed");
+    if (filter === "replied") return recipients.filter((r) => r.replied_at);
+    // A read message was also delivered and sent, so these lists match their counts
+    if (filter === "delivered") return recipients.filter((r) => ["delivered", "read"].includes(r.status));
+    if (filter === "sent") return recipients.filter((r) => ["sent", "delivered", "read"].includes(r.status));
     return recipients.filter((r) => getDerivedStatus(r.status, r.error_message) === filter);
   }, [recipients, filter]);
 
@@ -927,6 +944,8 @@ export default function CampaignDetailPage() {
           <div className="overview-grid">
             {/* Left Column */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+              <RepliesLink campaign={campaign} />
+
               {/* Top Stats Cards */}
               <div className="stat-trio" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
                 <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
@@ -959,6 +978,7 @@ export default function CampaignDetailPage() {
                     { label: "Sent", count: sentCount, color: "var(--plum)" },
                     { label: "Delivered", count: deliveredCount, color: "var(--green)" },
                     { label: "Read", count: readCount, color: "var(--royal)" },
+                    { label: "Replied", count: repliedCount, color: "var(--gold-bright)" },
                     { label: "Failed (All)", count: failedCount, color: "var(--red)" },
                   ].map((stat) => (
                     <div key={stat.label}>
@@ -1150,6 +1170,7 @@ export default function CampaignDetailPage() {
                   <option value="sent">Sent ({categoryCounts.sent})</option>
                   <option value="delivered">Delivered ({categoryCounts.delivered})</option>
                   <option value="read">Read ({categoryCounts.read})</option>
+                  <option value="replied">Replied ({repliedCount})</option>
                   <option value="failed">All Failures ({failedCount})</option>
                   {categoryCounts["not-on-whatsapp"] > 0 && (
                     <option value="not-on-whatsapp">Not on WhatsApp ({categoryCounts["not-on-whatsapp"]})</option>
@@ -1229,6 +1250,25 @@ export default function CampaignDetailPage() {
                 }}
               >
                 <CheckCircle2 size={13} /> Delivered <span>({categoryCounts.delivered})</span>
+              </button>
+
+              <button
+                onClick={() => setFilter("replied")}
+                style={{
+                  padding: "5px 12px",
+                  borderRadius: "20px",
+                  fontSize: "12.5px",
+                  fontWeight: filter === "replied" ? "700" : "500",
+                  background: filter === "replied" ? "var(--gold)" : "#fff",
+                  color: filter === "replied" ? "#fff" : "var(--gold)",
+                  border: "1px solid var(--gold-line)",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px"
+                }}
+              >
+                <MessageSquare size={13} /> Replied <span>({repliedCount})</span>
               </button>
 
               {categoryCounts["not-on-whatsapp"] > 0 && (
@@ -1369,6 +1409,11 @@ export default function CampaignDetailPage() {
                           </td>
                           <td style={{ padding: "14px 20px", fontSize: "13.5px" }}>
                             {getStatusBadge(r.status, r.error_message)}
+                            {r.replied_at && (
+                              <div className="one-line" style={{ marginTop: "4px", maxWidth: "220px", color: "var(--gold)", fontWeight: 600 }} title={r.reply_body || ""}>
+                                Replied: {r.reply_body || "Sent a file"}
+                              </div>
+                            )}
                           </td>
                           <td style={{ padding: "14px 20px", color: isFailed ? "var(--red)" : "var(--text-muted)", fontSize: "12.5px", maxWidth: "260px" }}>
                             {r.error_message || (isFailed ? "Meta dispatch failure" : "—")}
@@ -1377,6 +1422,15 @@ export default function CampaignDetailPage() {
                             {format(new Date(r.timestamp), "MMM d, h:mm a")}
                           </td>
                           <td style={{ padding: "14px 20px", textAlign: "right" }}>
+                            {!isFailed && r.contact_id && (
+                              <Link
+                                href={`/chat?campaign=${campaign.id}${r.replied_at ? "&filter=replied" : ""}&contact=${r.contact_id}`}
+                                className="btn-secondary"
+                                style={{ padding: "5px 12px", minHeight: "34px", fontSize: "13px", whiteSpace: "nowrap" }}
+                              >
+                                <MessageSquare size={14} /> Open chat
+                              </Link>
+                            )}
                             {isFailed && (
                               <button
                                 onClick={() => handleRetry(null, r.id)}

@@ -65,7 +65,7 @@ export default function NetworkStatusBanner() {
       }}
     >
       <WifiOff size={14} />
-      <span>You are offline. Drafts are saved locally and will sync automatically when reconnected.</span>
+      <span>You are offline. New messages will appear when your internet is back.</span>
       <RefreshCw size={13} className="animate-spin" />
     </div>
   );

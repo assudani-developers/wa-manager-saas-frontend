@@ -1,417 +1,373 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback } from "react";
-import { format, isToday, isYesterday, isSameDay } from "date-fns";
-import { ArrowDown, ArrowLeft, Phone, Trash2 } from "lucide-react";
-import MessageBubble from "./MessageBubble";
-import ChatInput from "./ChatInput";
-import { deleteMessage } from "../../lib/api";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowDown, ArrowLeft, ChevronDown, ChevronUp, Copy, Info, Mail, MoreVertical, Phone, Pin, PinOff, Reply, Search, Trash2, X,
+} from "lucide-react";
+import { useToast } from "../../components/ToastProvider";
+import Bubble from "./Bubble";
+import Composer from "./Composer";
+import ContactPanel from "./ContactPanel";
+import PopMenu from "./PopMenu";
+import { Avatar } from "./ChatList";
+import { dayKey, dayLabel, displayName, previewText, templateNameOf, timeLeft } from "../lib";
 
 export default function ChatWindow({
-  contact,
-  messages,
-  windowInfo,
-  loading,
-  onMessageSent,
-  onMessageDeleted,
-  onDeleteContact,
-  onBack,
-  isMasterAdmin = false,
-  clientsList = [],
-  onAssignContact,
+  contact, thread, templates, readOnly, master, clients, onBack, onOlder, onReload, onSend, onRetry, onTemplateSent,
+  onDeleteMessage, onDeleteContact, onPin, onUnread, onAssign, onContactSaved, onCampaign,
 }) {
-  const chatMessagesRef = useRef(null);
-  const messagesEndRef = useRef(null);
-  const isAtBottomRef = useRef(true);
-  const [isAtBottom, setIsAtBottom] = useState(true);
-  const [lastSeenMessageCount, setLastSeenMessageCount] = useState(0);
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [pendingDeleteMessage, setPendingDeleteMessage] = useState(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
-  const [templates, setTemplates] = useState([]);
-  const [assigning, setAssigning] = useState(false);
+  const { showSuccess } = useToast();
+  const { messages, window: replyWindow, hasMore, loading, error } = thread;
+  const [quote, setQuote] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const [showInfo, setShowInfo] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [find, setFind] = useState("");
+  const [hit, setHit] = useState(0);
+  const [flash, setFlash] = useState(null);
+  const [unseen, setUnseen] = useState(0);
+  const [away, setAway] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const [, tick] = useState(0);
 
+  const box = useRef(null);
+  const inner = useRef(null);
+  const composer = useRef(null);
+  const atBottom = useRef(true);
+  const loadingOlder = useRef(false);
+  const before = useRef({ firstId: null, lastKey: null, count: 0, height: 0 });
+  const name = displayName(contact);
+
+  // Refreshes the "time left to reply" line
   useEffect(() => {
-    import("../../lib/api").then(({ getTemplates }) => {
-      getTemplates().then(res => setTemplates(res.data)).catch(console.error);
-    });
+    const t = setInterval(() => tick((n) => n + 1), 30000);
+    return () => clearInterval(t);
   }, []);
-  const hasNewMessages =
-    messages.length > lastSeenMessageCount && !isAtBottom;
 
-  const scrollToLatest = useCallback((behavior = "smooth") => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
-    isAtBottomRef.current = true;
+  const toBottom = useCallback((smooth) => {
+    box.current?.scrollTo({ top: box.current.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    atBottom.current = true;
+    setAway(false);
+    setUnseen(0);
   }, []);
 
-  const handleScrollToLatest = () => {
-    setIsAtBottom(true);
-    setLastSeenMessageCount(messages.length);
-    scrollToLatest();
-  };
-
-  useEffect(() => {
-    if (isAtBottomRef.current) {
-      scrollToLatest();
-    }
-  }, [messages, scrollToLatest]);
-
-  useEffect(() => {
-    if (!loading) {
-      scrollToLatest("auto");
-    }
-  }, [contact.id, loading, scrollToLatest]);
-
-  const handleMessagesScroll = () => {
-    const container = chatMessagesRef.current;
-    if (!container) return;
-
-    const atBottom =
-      container.scrollHeight - container.scrollTop - container.clientHeight < 80;
-    isAtBottomRef.current = atBottom;
-    setIsAtBottom(atBottom);
-    if (atBottom) setLastSeenMessageCount(messages.length);
-  };
-
-  const formatDateLabel = (date) => {
-    if (!date) return "Older messages (date unavailable)";
-    const d = new Date(date);
-    if (isNaN(d.getTime()) || d.getTime() <= 0) {
-      return "Older messages (date unavailable)";
-    }
-    if (isToday(d)) return "Today";
-    if (isYesterday(d)) return "Yesterday";
-    return format(d, "MMMM d, yyyy");
-  };
-
-  const handleDeleteMessage = async () => {
-    if (!pendingDeleteMessage || deleteLoading) return;
-    setDeleteLoading(true);
-    setDeleteError("");
-    try {
-      const result = await deleteMessage(pendingDeleteMessage.id);
-      onMessageDeleted?.(result.data.id || pendingDeleteMessage.id);
-      setPendingDeleteMessage(null);
-    } catch (err) {
-      console.error("Delete message failed", err);
-      setDeleteError(err.response?.data?.error || "Message delete nahi hua. Dobara try karein.");
-    } finally {
-      setDeleteLoading(false);
-    }
-  };
-
-  
-  const renderMessages = () => {
-    if (!messages || messages.length === 0) {
-      return (
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "var(--text-secondary)",
-            fontSize: "14.5px",
-          }}
-        >
-          No messages yet
-        </div>
-      );
-    }
-
-    const elements = [];
-    let lastDate = null;
-
-    const chronologicalMessages = [...messages].sort((a, b) => {
-      const timeA = new Date(a.timestamp).getTime();
-      const timeB = new Date(b.timestamp).getTime();
-      const validA = Number.isFinite(timeA) && timeA > 0;
-      const validB = Number.isFinite(timeB) && timeB > 0;
-
-      if (!validA && validB) return -1;
-      if (validA && !validB) return 1;
-      if (!validA && !validB) return 0;
-      return timeA - timeB;
-    });
-
-    chronologicalMessages.forEach((msg, idx) => {
-      const msgDate = new Date(msg.timestamp);
-
-      if (!lastDate || !isSameDay(lastDate, msgDate)) {
-        elements.push(
-          <div className="date-separator" key={`date-${idx}`}>
-            <span className="date-separator-label">
-              {formatDateLabel(msgDate)}
-            </span>
-          </div>
-        );
-        lastDate = msgDate;
+  const older = useCallback(
+    async (limit) => {
+      if (loadingOlder.current) return;
+      loadingOlder.current = true;
+      try {
+        await onOlder(limit);
+      } catch {
+      } finally {
+        loadingOlder.current = false;
       }
+    },
+    [onOlder]
+  );
 
-      elements.push(
-        <MessageBubble 
-          key={msg.id || idx} 
-          message={msg}
-          templates={templates} 
-          onImageClick={setSelectedImage}
-          onDelete={() => {
-            setDeleteError("");
-            setPendingDeleteMessage(msg);
-          }}
-        />
-      );
+  // Keep the place you are reading: stay at the bottom, or stay put when older messages load above
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !messages.length) return;
+    const last = messages.at(-1);
+    const key = last.client_ref || last.id;
+    const prev = before.current;
+    const grewAbove = prev.firstId && prev.firstId !== messages[0].id && prev.lastKey === key;
+    if (grewAbove) el.scrollTop += el.scrollHeight - prev.height;
+    else if (prev.lastKey !== key) {
+      if (!prev.lastKey || atBottom.current || (last.direction === "outbound" && String(last.id).startsWith("tmp-"))) toBottom(false);
+      else if (last.direction === "inbound") setUnseen((n) => n + Math.max(1, messages.length - prev.count));
+    }
+    before.current = { firstId: messages[0].id, lastKey: key, count: messages.length, height: el.scrollHeight };
+  }, [messages, toBottom]);
+
+  // Photos change height once loaded
+  useEffect(() => {
+    if (!inner.current) return;
+    const watcher = new ResizeObserver(() => {
+      if (atBottom.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+      if (box.current) before.current.height = box.current.scrollHeight;
     });
+    watcher.observe(inner.current);
+    watcher.observe(box.current);
+    return () => watcher.disconnect();
+  }, []);
 
-    return elements;
+  const onScroll = () => {
+    const el = box.current;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottom.current = bottom;
+    if (bottom === away) setAway(!bottom);
+    if (bottom && unseen) setUnseen(0);
+    if (el.scrollTop < 400 && hasMore) older();
+  };
+
+  const byMeta = useMemo(() => new Map(messages.filter((m) => m.meta_message_id).map((m) => [m.meta_message_id, m])), [messages]);
+
+  const jumpTo = useCallback((selector, key) => {
+    const el = box.current?.querySelector(selector);
+    if (!el) return;
+    atBottom.current = false;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    setFlash(key);
+    setTimeout(() => setFlash(null), 1600);
+  }, []);
+  const jumpToQuoted = useCallback((metaId) => jumpTo(`[data-meta="${CSS.escape(metaId)}"]`, metaId), [jumpTo]);
+
+  // ---- search inside this chat
+  const term = searching ? find.trim() : "";
+  const hits = useMemo(() => {
+    if (term.length < 2) return [];
+    const lower = term.toLowerCase();
+    return messages
+      .filter((m) => {
+        const tpl = templateNameOf(m.message_body);
+        const text = tpl ? templates.find((t) => t.name === tpl)?.components?.find((c) => c.type === "BODY")?.text || tpl : m.message_body;
+        return text?.toLowerCase().includes(lower);
+      })
+      .map((m) => m.id)
+      .reverse();
+  }, [term, messages, templates]);
+
+  useEffect(() => {
+    setHit(0);
+  }, [term]);
+  useEffect(() => {
+    if (hits[hit]) jumpTo(`[data-id="${CSS.escape(String(hits[hit]))}"]`, hits[hit]);
+  }, [hits, hit, jumpTo]);
+
+  const openSearch = () => {
+    setSearching(true);
+    if (hasMore) older(500); // look further back than what is on screen
+  };
+
+  const copy = useCallback(
+    async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showSuccess("Copied.");
+      } catch {}
+    },
+    [showSuccess]
+  );
+
+  const messageMenu = useCallback(
+    (m, x, y) => {
+      const tpl = templateNameOf(m.message_body);
+      const text = tpl ? templates.find((t) => t.name === tpl)?.components?.find((c) => c.type === "BODY")?.text || tpl : m.message_body;
+      setMenu({
+        x,
+        y,
+        items: [
+          !readOnly && m.meta_message_id && m.status !== "failed" && {
+            icon: Reply,
+            label: "Reply",
+            onClick: () => {
+              setQuote(m);
+              composer.current?.focus();
+            },
+          },
+          text && { icon: Copy, label: "Copy text", onClick: () => copy(text) },
+          !readOnly && m.direction === "outbound" && m.status !== "sending" && { icon: Trash2, label: "Delete", danger: true, onClick: () => onDeleteMessage(m) },
+        ],
+      });
+    },
+    [templates, copy, onDeleteMessage, readOnly]
+  );
+
+  const headMenu = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({
+      x: r.right - 220,
+      y: r.bottom + 4,
+      items: [
+        { icon: Info, label: "Contact details", onClick: () => setShowInfo(true) },
+        { icon: Search, label: "Search this chat", onClick: openSearch },
+        { icon: contact.pinned ? PinOff : Pin, label: contact.pinned ? "Unpin chat" : "Pin to top", onClick: () => onPin(contact) },
+        { icon: Mail, label: "Mark as unread", onClick: () => onUnread(contact) },
+        { icon: Copy, label: "Copy number", onClick: () => copy(`+${contact.phone_number}`) },
+        !readOnly && { icon: Trash2, label: "Delete contact", danger: true, onClick: () => onDeleteContact(contact) },
+      ],
+    });
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".modal-overlay")) return;
+      if (viewing) setViewing(null);
+      else if (searching) setSearching(false);
+      else if (quote) setQuote(null);
+      else if (showInfo) setShowInfo(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewing, searching, quote, showInfo]);
+
+  const isOpen = replyWindow?.open && new Date(replyWindow.expires_at) > new Date();
+  const send = (payload) => {
+    onSend(contact, { ...payload, quote });
+    setQuote(null);
   };
 
   return (
-    <div className="chat-window">
-      {}
-      <div className="chat-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="chat-back-btn"
-              title="Back to contacts"
-              style={{
-                background: "none",
-                border: "none",
-                color: "var(--text-secondary)",
-                cursor: "pointer",
-                padding: "6px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: "8px",
-                flexShrink: 0,
-              }}
-            >
-              <ArrowLeft size={20} />
-            </button>
-          )}
-          <div className="contact-avatar" style={{ flexShrink: 0 }}>
-            {contact.name
-              ? contact.name
-                  .split(" ")
-                  .map((w) => w[0])
-                  .join("")
-                  .substring(0, 2)
-              : contact.phone_number?.slice(-2)}
-          </div>
-          <div className="chat-header-info">
-            <div className="chat-header-name">
-              {contact.name || contact.phone_number}
-            </div>
-            <div className="chat-header-phone">
-              {contact.name ? contact.phone_number : ""}
-              {windowInfo?.open && (
-                <span
-                  style={{
-                    marginLeft: "8px",
-                    color: "var(--accent)",
-                    fontSize: "12.5px",
-                  }}
-                >
-                  ● Window open
-                </span>
-              )}
-              {windowInfo && !windowInfo.open && (
-                <span
-                  style={{
-                    marginLeft: "8px",
-                    color: "var(--warning-text)",
-                    fontSize: "12.5px",
-                  }}
-                >
-                  ● Window closed
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <a
-            href={`tel:${contact.phone_number.startsWith('+') ? contact.phone_number : '+' + contact.phone_number}`}
-            style={{ color: "var(--text-secondary)", cursor: "pointer" }}
-            title={`Call ${contact.name || contact.phone_number}`}
-          >
-            <Phone size={20} />
-          </a>
-          <button
-            onClick={() => onDeleteContact?.(contact.id)}
-            style={{ background: "none", border: "none", color: "var(--warning-text)", cursor: "pointer" }}
-            title="Delete Contact"
-          >
-            <Trash2 size={20} />
-          </button>
-        </div>
-      </div>
-
-      {/* Master Admin Multi-Tenant Client Assign Bar */}
-      {isMasterAdmin && (
-        (() => {
-          const isAssignedToClient = Boolean(contact.user_id && contact.client_owner_name && contact.client_owner_name.toLowerCase() !== "piyushassudani");
-          return (
-            <div
-              style={{
-                padding: "8px 16px",
-                background: isAssignedToClient ? "var(--royal-soft)" : "var(--gold-soft)",
-                borderBottom: "1px solid var(--border-color, var(--line))",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                fontSize: "12.5px",
-                flexWrap: "wrap",
-                gap: "8px",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontWeight: "600", color: isAssignedToClient ? "var(--royal)" : "var(--gold)" }}>
-                  {isAssignedToClient ? "Client Workspace:" : "Direct Inbound (Unassigned):"}
-                </span>
-                <span style={{ color: "var(--text-secondary)" }}>
-                  {isAssignedToClient ? contact.client_owner_name : "Direct message from unprompted customer"}
-                </span>
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <label style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: "500" }}>Assign to Client:</label>
-                <select
-                  value={isAssignedToClient ? contact.user_id : ""}
-                  onChange={async (e) => {
-                    const targetId = e.target.value || null;
-                    setAssigning(true);
-                    try {
-                      await onAssignContact?.(contact.id, targetId);
-                    } finally {
-                      setAssigning(false);
-                    }
-                  }}
-                  disabled={assigning}
-                  style={{
-                    padding: "4px 8px",
-                    fontSize: "12px",
-                    borderRadius: "6px",
-                    border: "1px solid var(--border-color, var(--line-strong))",
-                    background: "#fff",
-                    cursor: "pointer",
-                    fontWeight: "500",
-                  }}
-                >
-                  <option value="">-- Direct Inbound (Unassigned) --</option>
-                  {clientsList.map((cl) => (
-                    <option key={cl.id} value={cl.id}>
-                      {cl.username} {cl.business_name ? `(${cl.business_name})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          );
-        })()
-      )}
-
-      {/* Chat Messages */}
-      <div
-        className="chat-messages"
-        ref={chatMessagesRef}
-        onScroll={handleMessagesScroll}
+    <>
+      <section
+        className="ch-window"
+        aria-label={`Chat with ${name}`}
+        onDragOver={(e) => {
+          if (!isOpen || readOnly || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDropping(true);
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDropping(false)}
+        onDrop={(e) => {
+          if (!dropping) return;
+          e.preventDefault();
+          setDropping(false);
+          if (e.dataTransfer.files[0]) composer.current?.attach(e.dataTransfer.files[0]);
+        }}
       >
-        {loading ? (
-          <div className="loading-container">
-            <div className="loading-spinner" />
-          </div>
-        ) : (
-          <>
-            {renderMessages()}
-            <div ref={messagesEndRef} />
-          </>
-        )}
-        {hasNewMessages && !loading && (
-          <button
-            className="chat-latest-button"
-            onClick={handleScrollToLatest}
-            aria-label="Scroll to latest message"
-          >
-            <ArrowDown size={16} />
-            Latest messages
+        <header className="ch-head">
+          <button type="button" className="ch-icon ch-back" aria-label="Back to chats" onClick={onBack}><ArrowLeft size={22} /></button>
+          <button type="button" className="ch-who" onClick={() => setShowInfo(!showInfo)} title="Contact details">
+            <Avatar contact={contact} size={42} />
+            <span>
+              <strong>{name}</strong>
+              <small>
+                {contact.name && contact.name !== "Unknown" && <i>+{contact.phone_number}</i>}
+                {replyWindow && <b className={isOpen ? "yes" : "no"}>{isOpen ? `${timeLeft(replyWindow.expires_at)} left to reply` : "Template only"}</b>}
+              </small>
+            </span>
           </button>
-        )}
-      </div>
+          <a className="ch-icon ch-call" href={`tel:+${contact.phone_number}`} title="Call" aria-label={`Call ${name}`}><Phone size={20} /></a>
+          <button type="button" className="ch-icon ch-find" title="Search this chat" aria-label="Search this chat" onClick={openSearch}><Search size={20} /></button>
+          <button type="button" className="ch-icon" title="More" aria-label="More options" onClick={headMenu}><MoreVertical size={20} /></button>
+        </header>
 
-      {}
-      <ChatInput
-        contactId={contact.id}
-        windowInfo={windowInfo}
-        onMessageSent={onMessageSent}
-      />
-      {/* Media Modal */}
-      {selectedImage && (
-        <div 
-          onClick={() => setSelectedImage(null)}
-          style={{
-            position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.8)", zIndex: 1000,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            padding: "40px"
-          }}
-        >
-          <div style={{ position: "relative", maxWidth: "90%", maxHeight: "90%" }} onClick={(e) => e.stopPropagation()}>
-            <button 
-              onClick={() => setSelectedImage(null)}
-              style={{ position: "absolute", top: "-40px", right: "0", background: "none", border: "none", color: "white", fontSize: "24px", cursor: "pointer", zIndex: 1001 }}
-            >
-              ✕
-            </button>
-            
-            {typeof selectedImage === 'string' || selectedImage?.type === 'image' ? (
-              <img src={typeof selectedImage === 'string' ? selectedImage : selectedImage.url} alt="Full screen" style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain", borderRadius: "8px" }} />
-            ) : selectedImage?.type === 'video' ? (
-              <video src={selectedImage.url} controls autoPlay style={{ maxWidth: "100%", maxHeight: "80vh", borderRadius: "8px" }} />
-            ) : null}
+        {searching && (
+          <div className="ch-findbar">
+            <label className="ch-search">
+              <Search size={17} />
+              <input
+                autoFocus
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && hits.length && setHit((hit + (e.shiftKey ? hits.length - 1 : 1)) % hits.length)}
+                placeholder="Search this chat"
+              />
+            </label>
+            <span>{term.length < 2 ? "" : hits.length ? `${hit + 1} of ${hits.length}` : "Not found"}</span>
+            <button type="button" className="ch-icon" aria-label="Older match" disabled={hits.length < 2} onClick={() => setHit((hit + 1) % hits.length)}><ChevronUp size={20} /></button>
+            <button type="button" className="ch-icon" aria-label="Newer match" disabled={hits.length < 2} onClick={() => setHit((hit + hits.length - 1) % hits.length)}><ChevronDown size={20} /></button>
+            <button type="button" className="ch-icon" aria-label="Close search" onClick={() => { setSearching(false); setFind(""); }}><X size={20} /></button>
           </div>
-        </div>
-      )}
-      {pendingDeleteMessage && (
-        <div
-          className="modal-overlay"
-          onClick={() => !deleteLoading && setPendingDeleteMessage(null)}
-        >
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-message-title" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title" id="delete-message-title">Delete this message?</h3>
-            <p style={{ color: "var(--text-secondary)", lineHeight: 1.5 }}>
-              Are you sure you want to delete this message? This action cannot be undone.
-            </p>
-            {deleteError && (
-              <p role="alert" style={{ color: "var(--warning-text)", marginTop: "12px" }}>
-                {deleteError}
-              </p>
+        )}
+
+        {master && !contact.client_owner_name && (
+          <label className="ch-assign">
+            This person does not belong to a client yet.
+            <select value="" onChange={(e) => onAssign(contact, e.target.value)}>
+              <option value="" disabled>Give to a client</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.username}</option>)}
+            </select>
+          </label>
+        )}
+
+        <div className="ch-thread" ref={box} onScroll={onScroll} role="log" aria-label="Messages" tabIndex={-1}>
+          <div ref={inner} className="ch-thread-in">
+            {hasMore && <div className="ch-more"><div className="loading-spinner" /></div>}
+            {loading && !messages.length && <div className="ch-center"><div className="loading-spinner" /></div>}
+            {error && (
+              <div className="ch-center">
+                <p>{error}</p>
+                <button type="button" className="btn-secondary" onClick={() => onReload(contact.id)}>Try again</button>
+              </div>
             )}
-            <div className="modal-actions">
-              <button
-                className="btn-secondary"
-                onClick={() => setPendingDeleteMessage(null)}
-                disabled={deleteLoading}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn-primary"
-                onClick={handleDeleteMessage}
-                disabled={deleteLoading}
-                style={{ background: "var(--warning-text)" }}
-              >
-                {deleteLoading ? "Deleting..." : "Yes, delete"}
-              </button>
-            </div>
+            {!loading && !error && !messages.length && <div className="ch-center"><p>No messages with {name} yet.</p></div>}
+            {messages.map((m, i) => {
+              const prev = messages[i - 1];
+              const newDay = !prev || dayKey(prev.timestamp) !== dayKey(m.timestamp);
+              return (
+                <Fragment key={m.client_ref || m.id}>
+                  {newDay && <div className="ch-day"><span>{dayLabel(m.timestamp)}</span></div>}
+                  <Bubble
+                    message={m}
+                    quoted={m.reply_to_meta_id ? byMeta.get(m.reply_to_meta_id) : undefined}
+                    first={newDay || prev.direction !== m.direction}
+                    templates={templates}
+                    find={term.length >= 2 && hits.includes(m.id) ? term : ""}
+                    flash={flash === m.id || (!!flash && flash === m.meta_message_id)}
+                    contactName={name}
+                    contactRealName={contact.name}
+                    contactCity={contact.city}
+                    onMenu={messageMenu}
+                    onView={setViewing}
+                    onJump={jumpToQuoted}
+                    onRetry={onRetry}
+                    onCampaign={onCampaign}
+                  />
+                </Fragment>
+              );
+            })}
           </div>
         </div>
+
+        {away && (
+          <div className="ch-latest">
+            <button type="button" onClick={() => toBottom(true)} aria-label={unseen ? `${unseen} new messages, go to the latest` : "Go to the latest message"}>
+              {unseen > 0 && <b>{unseen}</b>}
+              <ArrowDown size={20} />
+            </button>
+          </div>
+        )}
+
+        <Composer
+          ref={composer}
+          contact={contact}
+          templates={templates}
+          isOpen={isOpen}
+          ready={!!replyWindow}
+          readOnly={readOnly}
+          quote={quote}
+          onClearQuote={() => setQuote(null)}
+          onSend={send}
+          onTemplateSent={onTemplateSent}
+          quoteText={quote ? previewText(quote.message_body) : ""}
+          quoteName={quote?.direction === "outbound" ? "You" : name}
+        />
+        {dropping && <div className="ch-drop">Drop the file to attach it</div>}
+      </section>
+
+      {showInfo && (
+        <ContactPanel
+          contact={contact}
+          readOnly={readOnly}
+          master={master}
+          clients={clients}
+          onClose={() => setShowInfo(false)}
+          onAssign={onAssign}
+          onSaved={onContactSaved}
+          onDelete={onDeleteContact}
+          onView={setViewing}
+          onCampaign={onCampaign}
+        />
       )}
-    </div>
+
+      {menu && <PopMenu {...menu} onClose={() => setMenu(null)} />}
+      {viewing && (
+        <div className="ch-viewer" role="dialog" aria-modal="true" aria-label="Photo or video" onClick={() => setViewing(null)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            <a href={viewing.url} target="_blank" rel="noopener noreferrer" download>Open original</a>
+            <button type="button" aria-label="Close" onClick={() => setViewing(null)}><X size={24} /></button>
+          </div>
+          {viewing.kind === "video" ? (
+            <video src={viewing.url} controls autoPlay onClick={(e) => e.stopPropagation()} />
+          ) : (
+            <img src={viewing.url} alt="" onClick={(e) => e.stopPropagation()} />
+          )}
+        </div>
+      )}
+    </>
   );
 }

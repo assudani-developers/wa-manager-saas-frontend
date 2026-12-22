@@ -65,6 +65,16 @@ export const normalizeMediaUrl = (url) => {
 
 export const getContacts = (params) => api.get("/api/contacts", { params });
 
+// Chats
+export const getChats = (params, signal) => api.get("/api/chats", { params, signal });
+export const getChatCampaigns = () => api.get("/api/chats/campaigns");
+export const getChatInfo = (id) => api.get(`/api/chats/${id}/info`);
+export const pinChat = (id, pinned) => api.put(`/api/chats/${id}/pin`, { pinned });
+export const markChatUnread = (id) => api.put(`/api/chats/${id}/unread`);
+export const getQuickReplies = () => api.get("/api/chats/quick-replies");
+export const addQuickReply = (data) => api.post("/api/chats/quick-replies", data);
+export const deleteQuickReply = (id) => api.delete(`/api/chats/quick-replies/${id}`);
+
 export const getContact = (id) => api.get(`/api/contacts/${id}`);
 
 export const assignContact = (contactId, userId) => api.put(`/api/contacts/${contactId}/assign`, { user_id: userId });
@@ -107,15 +117,18 @@ export const getMessages = (contactId, limit = 100, offset = 0) =>
 export const markMessagesAsRead = (contactId) =>
   api.put(`/api/messages/${contactId}/read`);
 
-export const sendMessage = (contactId, message) =>
-  api.post(`/api/messages/${contactId}`, { message });
+export const sendMessage = (contactId, message, { replyTo, clientRef } = {}) =>
+  api.post(`/api/messages/${contactId}`, { message, reply_to: replyTo, client_ref: clientRef });
 
 export const deleteMessage = (messageId) =>
   api.delete(`/api/messages/${messageId}`);
 
-export const sendMedia = (contactId, file) => {
+export const sendMedia = (contactId, file, { caption, replyTo, clientRef } = {}) => {
   const formData = new FormData();
   formData.append("file", file);
+  if (caption) formData.append("caption", caption);
+  if (replyTo) formData.append("reply_to", replyTo);
+  if (clientRef) formData.append("client_ref", clientRef);
   return api.post(`/api/messages/${contactId}/media`, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
@@ -138,7 +151,8 @@ export const createCampaign = (formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 
-export const getTemplates = (params) => api.get("/api/templates", { params });
+export const getTemplates = (params, clientId) =>
+  api.get("/api/templates", { params, headers: clientId ? { "x-client-id": clientId } : undefined });
 
 export const deleteTemplate = (name, hsmId = null, channelId = null) =>
   api.delete(`/api/templates/${encodeURIComponent(name)}`, {
