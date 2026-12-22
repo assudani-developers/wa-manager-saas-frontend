@@ -152,10 +152,11 @@ export default function CampaignsPage() {
         setCampaigns((prev) =>
           prev.map((c) =>
             String(c.id) === String(data.campaignId)
-              ? { ...c, status: data.status, is_running: data.status === "in_progress" }
+              ? { ...c, status: data.status, is_running: data.status === "in_progress", scheduled_at: data.scheduled_at || c.scheduled_at }
               : c
           )
         );
+        if (data.status === "scheduled" && data.message) showSuccess(data.message);
         if (data.status === "paused" && data.message) {
           if (data.reason === "batch_complete") {
             showSuccess(data.message);
@@ -466,7 +467,7 @@ export default function CampaignsPage() {
                       gap: "6px",
                     }}
                   >
-                    <span>Goes out on</span>
+                    <span>{Number(campaign.total_messages) > 0 ? "Continues on" : "Goes out on"}</span>
                     <span>{format(new Date(campaign.scheduled_at), "d MMM yyyy, h:mm a")}</span>
                   </div>
                 )}

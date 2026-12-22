@@ -123,6 +123,8 @@ export default function NewCampaignPage() {
 
   // A linked WhatsApp Web number sends the client's own words; templates belong to Meta numbers
   const linked = linkedNumbers.find((c) => c.id === selectedChannelId) || null;
+  const chosenPeople = contactLists.filter((l) => selectedListIds.includes(l.id)).reduce((sum, l) => sum + Number(l.member_count || 0), 0);
+  const linkedDays = linked ? Math.max(1, Math.ceil(chosenPeople / linked.daily_limit)) : 0;
   const pickSender = (id) => {
     const toLinked = linkedNumbers.some((c) => c.id === id);
     if (toLinked !== !!linked) {
@@ -487,7 +489,9 @@ export default function NewCampaignPage() {
                   )}
                 </div>
                 <div className="note-box">
-                  WhatsApp Web sends one message about every 8 seconds and stops at this number&apos;s daily limit. Message people who know you: WhatsApp can block a number that many people report.
+                  <strong>Sent slowly to protect your number.</strong> One message about every minute, with breaks, from 9 AM to 8 PM and at most {linked.daily_limit} a day. The rest continue by themselves the next morning.
+                  {chosenPeople > 0 && ` Up to ${chosenPeople} people can take ${linkedDays === 1 ? "a day" : `up to ${linkedDays} days`}.`}
+                  {" "}Message only people who know you, and tell them they can reply STOP. WhatsApp can still block a number that people report.
                 </div>
               </div>
             )}

@@ -195,8 +195,11 @@ export default function LinkedNumbers({ showAll }) {
     window.confirm(`Remove ${n.display_phone_number || n.channel_name}? Its campaigns cannot continue afterwards. Chats stay.`) &&
     run(n, () => removeLinkedNumber(n.id), "Number removed.");
   const changeLimit = (n) => {
-    const value = window.prompt("How many campaign and API messages may this number send in 24 hours? (1 to 1000)", n.daily_limit);
-    if (value) run(n, () => updateLinkedNumber(n.id, { daily_limit: Number(value) }), "Daily limit saved.");
+    const value = window.prompt(
+      "How many campaign and API messages may this number send in a day? Leave it empty for the safe automatic limit, which starts at 20 and grows to 120 in two weeks. A higher number makes a block more likely.",
+      n.daily_limit_chosen ? n.daily_limit : ""
+    );
+    if (value !== null) run(n, () => updateLinkedNumber(n.id, { daily_limit: value.trim() ? Number(value) : null }), "Daily limit saved.");
   };
 
   if (failed && !data) return <LoadError text={failed} onRetry={load} />;
@@ -217,7 +220,7 @@ export default function LinkedNumbers({ showAll }) {
     <div className="link-row" key={n.id}>
       <div className="link-main">
         <strong>{n.display_phone_number || n.channel_name}</strong>
-        <span>{own ? n.channel_name : `${n.client_username}, ${n.channel_name}`}. {n.sent_today} of {n.daily_limit} campaign and API messages used today.</span>
+        <span>{own ? n.channel_name : `${n.client_username}, ${n.channel_name}`}. {n.sent_today} of {n.daily_limit} campaign and API messages used today{n.daily_limit_chosen ? "" : ", a limit that grows as the number gets older"}.</span>
         {n.error && n.status !== "connected" && <span className="problem">{n.error}</span>}
       </div>
       <span className={`link-state ${n.status}`}>{STATES[n.status] || n.status}</span>
@@ -251,7 +254,7 @@ export default function LinkedNumbers({ showAll }) {
           {data.numbers.length ? data.numbers.map((n) => row(n, true)) : <p style={{ padding: "18px 0 4px", color: "var(--ink-3)" }}>No number is linked yet.</p>}
         </div>
         <div className="note-box">
-          Link a business number, not a personal one: every new one-to-one chat on that phone appears here. This is not WhatsApp&apos;s official API, and WhatsApp can block a number that sends to many strangers.
+          Link a business number, not a personal one: every new one-to-one chat on that phone appears here. This is not WhatsApp&apos;s official API, and WhatsApp can block a number that sends to many strangers. To lower that risk, campaigns go out slowly, with breaks, from 9 AM to 8 PM, up to a daily limit.
         </div>
       </section>
 
