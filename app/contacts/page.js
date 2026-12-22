@@ -8,9 +8,11 @@ import LoadError from "../components/LoadError";
 import { getSocket } from "../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../components/ToastProvider";
+import DeleteDialog from "../components/DeleteDialog";
 
 export default function ContactsPage() {
   const { showSuccess, showError } = useToast();
+  const [deleting, setDeleting] = useState(null); // what the delete dialog asks about
   const [lists, setLists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -140,17 +142,18 @@ export default function ContactsPage() {
     };
   }, [selectedClientId]);
 
-  const handleDeleteList = async (id) => {
-    if (!confirm("Are you sure you want to delete this entire contact list? All contacts in this list will also be removed.")) return;
-    try {
-      await deleteContactList(id);
-      setLists(lists.filter(l => l.id !== id));
-      showSuccess("Contact list deleted successfully.");
-    } catch (err) {
-      console.error(err);
-      showError(err.response?.data?.error || "Failed to delete contact list");
-    }
-  };
+  const handleDeleteList = (list) =>
+    setDeleting({
+      title: `Delete the list ${list.name}?`,
+      text: `The list with its ${list.member_count || 0} contacts is removed. Their chats and past campaign reports stay.`,
+      action: "Delete list",
+      backup: { type: "list", id: list.id, name: list.name },
+      run: async () => {
+        await deleteContactList(list.id);
+        setLists((prev) => prev.filter((l) => l.id !== list.id));
+        showSuccess("Contact list deleted.");
+      },
+    });
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -400,7 +403,7 @@ export default function ContactsPage() {
                       {list.member_count || 0} Contacts
                     </div>
                     <button 
-                      onClick={() => handleDeleteList(list.id)}
+                      onClick={() => handleDeleteList(list)}
                       style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
                       title="Delete Sheet"
                     >
@@ -661,6 +664,7 @@ export default function ContactsPage() {
           </div>
         </div>
       )}
+      {deleting && <DeleteDialog {...deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
 }

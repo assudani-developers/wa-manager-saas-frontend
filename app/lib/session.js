@@ -16,6 +16,9 @@ export const getUser = () => {
 export const isMasterUser = (user = getUser()) =>
   user?.role === "master_admin" || user?.username?.toLowerCase() === MASTER;
 
+/** The server gives reports and ZIP files to administrators only. */
+export const canDownloadData = (user = getUser()) => isMasterUser(user) || user?.role === "admin";
+
 /** The workspace on screen: null means every client (master admin with none selected). */
 export const getWorkspaceId = () => {
   if (typeof window === "undefined") return null;

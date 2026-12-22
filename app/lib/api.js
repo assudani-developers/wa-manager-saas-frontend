@@ -151,7 +151,32 @@ export const createUser = (data) => api.post("/api/users", data);
 
 export const updateUser = (id, data) => api.put(`/api/users/${id}`, data);
 
-export const deleteUser = (id) => api.delete(`/api/users/${id}`);
+export const deleteUser = (id, everything = false) =>
+  api.delete(`/api/users/${id}`, { params: everything ? { everything: 1 } : undefined, timeout: 0 });
+/** What deleting this account would remove. */
+export const getAccountData = (id) => api.get(`/api/users/${id}/data`);
+
+/** Saves a client, list, campaign, contact or media file as a ZIP on this computer. Returns the file name. */
+export const downloadBackup = async ({ type, id, name }) => {
+  const { data } = await api.get(`/api/backup/zip/${type}/${id}`, { responseType: "blob", timeout: 0 }).catch(async (err) => {
+    // The reason arrives as a file too, because a file was asked for
+    if (err.response?.data instanceof Blob) {
+      const said = await err.response.data.text().then(JSON.parse).catch(() => ({}));
+      throw new Error(said.error || "The ZIP could not be made. Try again.");
+    }
+    throw err;
+  });
+  const day = new Date().toLocaleDateString("en-CA");
+  const file = `${String(name || type).replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 60)}-backup-${day}.zip`;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(data);
+  link.download = file;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  return file;
+};
 export const toggleUserBillingVisibility = (id, show_billing) => api.patch(`/api/users/${id}/billing-visibility`, { show_billing });
 
 export const setWebWhatsAppAccess = (id, allowed) => api.patch(`/api/users/${id}/web-whatsapp`, { allowed });

@@ -30,14 +30,16 @@ import {
   Copy,
   Wallet,
 } from "lucide-react";
-import api, { getUsers, createUser, updateUser, deleteUser, testMetaCredentials, toggleUserBillingVisibility, setWebWhatsAppAccess } from "../lib/api";
+import api, { getUsers, createUser, updateUser, testMetaCredentials, toggleUserBillingVisibility, setWebWhatsAppAccess } from "../lib/api";
 import { useToast } from "../components/ToastProvider";
+import DeleteClientDialog from "./DeleteClientDialog";
 import LoadError from "../components/LoadError";
 
 export default function UsersManagementPage() {
   const router = useRouter();
   const { showSuccess, showError } = useToast();
 
+  const [deleting, setDeleting] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [usersList, setUsersList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -310,25 +312,13 @@ export default function UsersManagementPage() {
     }
   };
 
-  const handleDeleteUser = async (user) => {
+  const handleDeleteUser = (user) => {
     if (user.role === "master_admin") {
       showError("Master Admin cannot be deleted.");
       return;
     }
 
-    const isConfirmed = window.confirm(
-      `Delete the login "${user.username}"? This cannot be undone. Accounts that already have data are kept safe and can only be suspended.`
-    );
-
-    if (!isConfirmed) return;
-
-    try {
-      await deleteUser(user.id);
-      showSuccess(`User "${user.username}" deleted successfully.`);
-      fetchUsers();
-    } catch (err) {
-      showError(err.response?.data?.error || "Failed to delete user.");
-    }
+    setDeleting(user);
   };
 
   // Helper map for finding parent client names
@@ -1889,6 +1879,22 @@ export default function UsersManagementPage() {
         </div>
       )}
       </div>
+      {deleting && (
+        <DeleteClientDialog
+          user={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(user) => {
+            // Never stay inside a workspace that is gone
+            if (localStorage.getItem("active_client_id") === String(user.id)) {
+              ["active_client_id", "active_client_name", "active_client_mode"].forEach((key) => localStorage.removeItem(key));
+              window.location.reload();
+              return;
+            }
+            showSuccess(`${user.username} was deleted.`);
+            fetchUsers();
+          }}
+        />
+      )}
     </div>
   );
 }

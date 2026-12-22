@@ -895,6 +895,26 @@ a.ui-card:hover {
   margin-top: 32px;
 }
 
+/* Delete dialog */
+.delete-dialog { max-width: 540px; max-height: 88vh; overflow-y: auto; }
+.delete-dialog .modal-title { margin-bottom: 8px; overflow-wrap: anywhere; }
+.delete-dialog p { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.delete-counts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; margin: 14px 0 0; }
+.delete-counts > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+.delete-counts dt { color: var(--ink-2); }
+.delete-counts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.delete-dialog .delete-wait { margin-top: 12px; font-size: 14px; color: var(--ink-3); }
+.delete-dialog .delete-note { display: flex; gap: 10px; margin-top: 18px; padding: 12px 14px; border-radius: 10px; font-size: 14px; background: var(--gold-soft); color: var(--ink); }
+.delete-note svg { flex: none; margin-top: 1px; color: var(--gold); }
+.delete-dialog .delete-note.is-saved { background: var(--green-soft); }
+.delete-note.is-saved svg { color: var(--green); }
+.delete-dialog .delete-error { margin-top: 14px; color: var(--red); }
+.delete-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.delete-actions > button { flex: 1 1 auto; justify-content: center; }
+.btn-delete { padding: 10px 18px; border: 1px solid var(--red-line); border-radius: 10px; background: var(--red-soft); color: var(--red); font: inherit; font-weight: 600; cursor: pointer; }
+.btn-delete:hover:not(:disabled) { background: var(--red); color: #fff; }
+.btn-delete:disabled, .delete-actions .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+
 .footer-link {
   color: var(--text-muted);
   text-decoration: none;

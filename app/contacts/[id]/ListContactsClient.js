@@ -7,10 +7,12 @@ import { ArrowLeft, Users, Phone, MapPin, Plus, Trash2, X, Edit, AlertCircle, Me
 import { deleteContact, addContactToList, updateContact, deleteNotOnWaContacts, lastSeen, load } from "../../lib/api";
 import LoadError from "../../components/LoadError";
 import { useToast } from "../../components/ToastProvider";
+import DeleteDialog from "../../components/DeleteDialog";
 
 export default function ListContactsPage() {
   const { showSuccess, showError } = useToast();
   const { id } = useParams();
+  const [deleting, setDeleting] = useState(null); // what the delete dialog asks about
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -28,7 +30,6 @@ export default function ListContactsPage() {
   const [editCity, setEditCity] = useState("");
   const [editing, setEditing] = useState(false);
 
-  const [deletingNotOnWa, setDeletingNotOnWa] = useState(false);
   const [filterType, setFilterType] = useState("all"); // "all" | "not_on_wa" | "valid"
   const [searchQuery, setSearchQuery] = useState("");
   const [shown, setShown] = useState(200); // a long list opens faster when only its first part is drawn
@@ -74,17 +75,18 @@ export default function ListContactsPage() {
     }
   };
 
-  const handleDeleteContact = async (contactId) => {
-    if (!confirm("Are you sure you want to delete this contact?")) return;
-    try {
-      await deleteContact(contactId);
-      setContacts(contacts.filter(c => c.id !== contactId));
-      showSuccess("Contact deleted successfully.");
-    } catch (err) {
-      console.error(err);
-      showError(err.response?.data?.error || "Could not delete this contact.");
-    }
-  };
+  const handleDeleteContact = (contact) =>
+    setDeleting({
+      title: `Delete ${contact.name || `+${contact.phone_number}`}?`,
+      text: "The contact and the whole conversation are removed from your workspace, and from every list.",
+      action: "Delete contact",
+      backup: { type: "contact", id: contact.id, name: contact.name || contact.phone_number },
+      run: async () => {
+        await deleteContact(contact.id);
+        setContacts((prev) => prev.filter((c) => c.id !== contact.id));
+        showSuccess("Contact deleted.");
+      },
+    });
 
   const handleEditClick = (contact) => {
     setEditContactId(contact.id);
@@ -114,31 +116,19 @@ export default function ListContactsPage() {
   const notOnWaContacts = contacts.filter((c) => c.not_on_wp);
   const notOnWaCount = notOnWaContacts.length;
 
-  const handleDeleteNotOnWa = async () => {
-    if (notOnWaCount === 0) return;
-    if (
-      !confirm(
-        `Are you sure you want to delete all ${notOnWaCount} contacts marked as "Not on WhatsApp" from this list? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
-
-    setDeletingNotOnWa(true);
-    try {
-      const res = await deleteNotOnWaContacts(id);
-      showSuccess(res.data?.message || `Successfully removed ${notOnWaCount} 'Not on WhatsApp' contacts!`);
-      setContacts((prev) => prev.filter((c) => !c.not_on_wp));
-      if (filterType === "not_on_wa") {
-        setFilterType("all");
-      }
-    } catch (err) {
-      console.error(err);
-      showError(err.response?.data?.error || "Failed to delete 'Not on WhatsApp' contacts");
-    } finally {
-      setDeletingNotOnWa(false);
-    }
-  };
+  const handleDeleteNotOnWa = () =>
+    setDeleting({
+      title: `Remove ${notOnWaCount} ${notOnWaCount === 1 ? "number that is" : "numbers that are"} not on WhatsApp?`,
+      text: "They leave this list only. Their chats and past campaign reports stay.",
+      action: "Remove from list",
+      backup: { type: "list", id, name: "contact-list" },
+      run: async () => {
+        const res = await deleteNotOnWaContacts(id);
+        showSuccess(res.data?.message || "Removed from this list.");
+        setContacts((prev) => prev.filter((c) => !c.not_on_wp));
+        if (filterType === "not_on_wa") setFilterType("all");
+      },
+    });
 
   const filteredContacts = contacts.filter((c) => {
     if (filterType === "not_on_wa" && !c.not_on_wp) return false;
@@ -176,7 +166,6 @@ export default function ListContactsPage() {
           {notOnWaCount > 0 && (
             <button
               onClick={handleDeleteNotOnWa}
-              disabled={deletingNotOnWa}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -188,13 +177,13 @@ export default function ListContactsPage() {
                 borderRadius: "8px",
                 fontSize: "14.5px",
                 fontWeight: "600",
-                cursor: deletingNotOnWa ? "not-allowed" : "pointer",
+                cursor: "pointer",
                 transition: "all 0.15s ease",
               }}
-              title="Delete all contacts not registered on WhatsApp from this list"
+              title="Remove numbers that are not on WhatsApp from this list"
             >
               <Trash2 size={16} />
-              {deletingNotOnWa ? "Deleting..." : `Delete Not on WhatsApp (${notOnWaCount})`}
+              Remove not on WhatsApp ({notOnWaCount})
             </button>
           )}
           <button className="btn-primary" onClick={() => setShowAddModal(true)}>
@@ -383,7 +372,7 @@ export default function ListContactsPage() {
                           <Edit size={16} />
                         </button>
                         <button 
-                          onClick={() => handleDeleteContact(c.id)}
+                          onClick={() => handleDeleteContact(c)}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
                           title="Delete Contact"
                         >
@@ -479,6 +468,7 @@ export default function ListContactsPage() {
           </div>
         </div>
       )}
+      {deleting && <DeleteDialog {...deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
 }

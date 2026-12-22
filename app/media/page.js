@@ -5,9 +5,11 @@ import { uploadMedia, deleteMedia, lastSeen, load, normalizeMediaUrl } from "../
 import LoadError from "../components/LoadError";
 import { Upload, Trash2, Image as ImageIcon, Video, FileText } from "lucide-react";
 import { useToast } from "../components/ToastProvider";
+import DeleteDialog from "../components/DeleteDialog";
 
 export default function MediaLibraryPage() {
   const { showSuccess, showError } = useToast();
+  const [deleting, setDeleting] = useState(null); // what the delete dialog asks about
   const [media, setMedia] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -55,18 +57,18 @@ export default function MediaLibraryPage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Are you sure you want to delete this file?")) return;
-    
-    try {
-      await deleteMedia(id);
-      setMedia(media.filter(m => m.id !== id));
-      showSuccess("Media file deleted successfully.");
-    } catch (err) {
-      showError(err.response?.data?.error || "Failed to delete media.");
-      console.error(err);
-    }
-  };
+  const handleDelete = (item) =>
+    setDeleting({
+      title: "Delete this file?",
+      text: `${item.original_name} is removed from your media library.`,
+      action: "Delete file",
+      backup: { type: "media", id: item.id, name: item.original_name },
+      run: async () => {
+        await deleteMedia(item.id);
+        setMedia((prev) => prev.filter((m) => m.id !== item.id));
+        showSuccess("File deleted.");
+      },
+    });
 
   return (
     <div className="page-container">
@@ -162,7 +164,7 @@ export default function MediaLibraryPage() {
                 </div>
                 
                 <button 
-                  onClick={() => handleDelete(item.id)}
+                  onClick={() => handleDelete(item)}
                   style={{
                     position: "absolute",
                     top: "8px",
@@ -187,6 +189,7 @@ export default function MediaLibraryPage() {
           </div>
         )}
       </div>
+      {deleting && <DeleteDialog {...deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
 }

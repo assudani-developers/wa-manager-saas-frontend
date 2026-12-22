@@ -7,6 +7,7 @@ import api, { deleteCampaign, lastSeen, load } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../components/ToastProvider";
+import DeleteDialog from "../components/DeleteDialog";
 import LoadError from "../components/LoadError";
 import CampaignTotals from "../components/CampaignTotals";
 import RepliesLink from "../components/RepliesLink";
@@ -14,6 +15,7 @@ import { isMessageForWorkspace } from "../lib/session";
 
 export default function CampaignsPage() {
   const { showSuccess, showError } = useToast();
+  const [deleting, setDeleting] = useState(null); // what the delete dialog asks about
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -200,17 +202,18 @@ export default function CampaignsPage() {
     return () => clearTimeout(timer);
   }, [nextTry, selectedClientId]);
 
-  const handleDelete = async (id) => {
-    if (!confirm("Delete this campaign and its report? Chats with these customers stay.")) return;
-    try {
-      await deleteCampaign(id);
-      setCampaigns(campaigns.filter((c) => c.id !== id));
-      showSuccess("Campaign deleted successfully.");
-    } catch (err) {
-      console.error("Failed to delete campaign:", err);
-      showError(err.response?.data?.error || "Failed to delete campaign");
-    }
-  };
+  const handleDelete = (campaign) =>
+    setDeleting({
+      title: `Delete the campaign ${campaign.name}?`,
+      text: "The campaign and its report are removed. Chats with these customers stay.",
+      action: "Delete campaign",
+      backup: { type: "campaign", id: campaign.id, name: campaign.name },
+      run: async () => {
+        await deleteCampaign(campaign.id);
+        setCampaigns((prev) => prev.filter((c) => c.id !== campaign.id));
+        showSuccess("Campaign deleted.");
+      },
+    });
 
   return (
     <div className="page-container">
@@ -435,7 +438,7 @@ export default function CampaignsPage() {
                       </span>
                     )}
                     <button
-                      onClick={() => handleDelete(campaign.id)}
+                      onClick={() => handleDelete(campaign)}
                       style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
                       title="Delete Campaign"
                     >
@@ -615,6 +618,7 @@ export default function CampaignsPage() {
           </div>
         )}
       </div>
+      {deleting && <DeleteDialog {...deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
 }

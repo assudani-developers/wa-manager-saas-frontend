@@ -13,7 +13,7 @@ import BrandLogo from "../components/BrandLogo";
 import ChatList from "./components/ChatList";
 import ChatWindow from "./components/ChatWindow";
 import NewChatModal from "./components/NewChatModal";
-import ConfirmModal from "./components/ConfirmModal";
+import DeleteDialog from "../components/DeleteDialog";
 import { DAY_MS, displayName, mergeMessage, sameMessage, sortChats } from "./lib";
 import "./chat.css";
 
@@ -579,8 +579,9 @@ export default function ChatPage() {
     (chat) =>
       setConfirm({
         title: `Delete ${displayName(chat)}?`,
-        text: "This removes the contact and the whole conversation from your workspace. It cannot be undone.",
+        text: "The contact and the whole conversation are removed from your workspace, and from every list.",
         action: "Delete contact",
+        backup: { type: "contact", id: chat.id, name: displayName(chat) },
         run: async () => {
           await deleteContact(chat.id);
           commitChats((prev) => prev.filter((c) => c.id !== chat.id));
@@ -694,7 +695,7 @@ export default function ChatPage() {
       )}
 
       {showNew && <NewChatModal onClose={() => setShowNew(false)} onStart={handleNewChat} />}
-      {confirm && <ConfirmModal {...confirm} onClose={() => setConfirm(null)} />}
+      {confirm && <DeleteDialog {...confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
 }
