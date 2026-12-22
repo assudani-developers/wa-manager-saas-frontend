@@ -39,6 +39,16 @@ export default function ChatPage() {
   const [showNew, setShowNew] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [master, setMaster] = useState(false); // master admin looking at all clients
+  const [listHidden, setListHidden] = useState(false); // computers only: more room for the open chat
+  useEffect(() => setListHidden(localStorage.getItem("chat_list_hidden") === "1"), []);
+  const toggleList = useCallback(
+    () =>
+      setListHidden((hidden) => {
+        localStorage.setItem("chat_list_hidden", hidden ? "0" : "1");
+        return !hidden;
+      }),
+    []
+  );
 
   const chatsRef = useRef([]);
   const threads = useRef(new Map());
@@ -167,8 +177,10 @@ export default function ChatPage() {
     [patchChat]
   );
 
+  const loading = useRef(new Map()); // chat id -> when its request left
   const loadThread = useCallback(
     async (id) => {
+      loading.current.set(String(id), Date.now());
       try {
         const { data } = await getMessages(id, THREAD_PAGE);
         updateThread(id, (prev) => {
@@ -178,6 +190,8 @@ export default function ChatPage() {
           return {
             messages: [...older, ...data.messages, ...waiting],
             window: data.window,
+            webSenders: data.web_senders || [],
+            replySenderId: data.reply_sender_id || null,
             hasMore: older.length ? prev.hasMore : data.messages.length === THREAD_PAGE,
             loading: false,
             error: "",
@@ -185,9 +199,19 @@ export default function ChatPage() {
         });
       } catch (err) {
         updateThread(id, (prev) => ({ ...prev, loading: false, error: prev.messages.length ? "" : errorText(err, "Could not load this chat.") }));
+        loading.current.delete(String(id));
       }
     },
     [updateThread]
+  );
+  const justAsked = (id) => Date.now() - (loading.current.get(String(id)) || 0) < 4000;
+
+  /** Pointing at a chat already fetches it, so it is usually there when you click. */
+  const warmUp = useCallback(
+    (id) => {
+      if (!threads.current.has(String(id)) && !justAsked(id)) loadThread(id);
+    },
+    [loadThread]
   );
 
   const loadOlder = useCallback(
@@ -214,8 +238,8 @@ export default function ChatPage() {
       setSelected(contact);
       const cached = threads.current.get(id);
       setThread(cached || EMPTY); // a chat you already opened shows at once
-      loadThread(id);
-      markRead(id);
+      if (!justAsked(id)) loadThread(id);
+      if (contact.unread_count === undefined || Number(contact.unread_count) > 0) markRead(id);
       if (!fromUrl) {
         const push = isPhone() && !wasOpen;
         if (push) pushed.current = true;
@@ -271,10 +295,18 @@ export default function ChatPage() {
 
   // A master admin looking at every client needs the templates of the client whose chat is open
   const owner = master ? selected?.user_id || "" : "";
+  const templatesOf = useRef(new Map());
   useEffect(() => {
     let current = true;
+    const saved = templatesOf.current.get(owner);
+    if (saved) setTemplates(saved.list);
+    if (saved && Date.now() - saved.at < 5 * 60 * 1000) return;
     getTemplates(undefined, owner)
-      .then((res) => current && setTemplates(Array.isArray(res.data) ? res.data : []))
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        templatesOf.current.set(owner, { list, at: Date.now() });
+        if (current) setTemplates(list);
+      })
       .catch(() => {});
     return () => {
       current = false;
@@ -358,9 +390,12 @@ export default function ChatPage() {
       byChat.forEach((messages, id) => {
         if (!threads.current.has(id)) return;
         live.current.updateThread(id, (t) => {
-          const lastIn = messages.filter((m) => m.direction === "inbound").at(-1);
+          // Only a message to an official number opens the 24-hour window
+          const lastIn = messages.filter((m) => m.direction === "inbound" && !String(m.sender_phone_number_id).startsWith("web:")).at(-1);
+          const lastSender = messages.filter((m) => m.sender_phone_number_id).at(-1)?.sender_phone_number_id;
           return {
             ...t,
+            replySenderId: lastSender ? (lastSender.startsWith("web:") ? lastSender.slice(4) : null) : t.replySenderId,
             messages: messages.reduce(mergeMessage, t.messages),
             window: lastIn
               ? { open: true, last_inbound_at: lastIn.timestamp, expires_at: new Date(new Date(lastIn.timestamp).getTime() + DAY_MS).toISOString() }
@@ -445,9 +480,7 @@ export default function ChatPage() {
           patchChat(id, (c) => (c.last_message_status === "sending" ? { last_message_status: "sent", last_meta_message_id: data.meta_message_id } : {}));
         } catch (err) {
           const closed = err.response?.data?.window_closed;
-          const reason = err.response
-            ? errorText(err, "WhatsApp did not accept this message.")
-            : "No answer from the server. Check your internet, then try again.";
+          const reason = err.response?.data?.details || errorText(err, "WhatsApp did not accept this message.");
           updateThread(id, (t) => ({
             ...t,
             window: closed ? { ...t.window, open: false } : t.window,
@@ -463,8 +496,8 @@ export default function ChatPage() {
   );
 
   const handleSend = useCallback(
-    (contact, { text = "", file = null, quote = null, ref = newRequestKey() }) => {
-      const options = { replyTo: quote?.id, clientRef: ref };
+    (contact, { text = "", file = null, quote = null, channelId = null, ref = newRequestKey() }) => {
+      const options = { replyTo: quote?.id, clientRef: ref, channelId };
       const kind = file ? (["image", "video", "audio"].find((k) => file.type.startsWith(`${k}/`)) || "document") : null;
       dispatch(
         contact,
@@ -477,7 +510,7 @@ export default function ChatPage() {
           reply_to_meta_id: quote?.meta_message_id || null,
           status: "sending",
           timestamp: new Date().toISOString(),
-          retry: { text, file, quote },
+          retry: { text, file, quote, channelId },
           ...(file ? { local_url: URL.createObjectURL(file), local_kind: kind, local_name: file.name } : {}),
         },
         () => (file ? sendMedia(contact.id, file, { ...options, caption: text }) : sendMessage(contact.id, text, options))
@@ -600,7 +633,7 @@ export default function ChatPage() {
   const readOnly = ["teacher", "viewer"].includes(getUser()?.role);
 
   return (
-    <div className={`ch ${selected ? "has-open" : ""}`}>
+    <div className={`ch ${selected ? "has-open" : ""} ${selected && listHidden ? "list-hidden" : ""}`}>
       <ChatList
         view={view}
         onView={changeView}
@@ -613,6 +646,7 @@ export default function ChatPage() {
         onReload={loadChats}
         openId={selected?.id}
         onOpen={openChat}
+        onPoint={warmUp}
         onPin={handlePin}
         onUnread={handleUnread}
         onRead={markRead}
@@ -633,6 +667,8 @@ export default function ChatPage() {
           master={master}
           clients={clients}
           onBack={closeChat}
+          listHidden={listHidden}
+          onToggleList={toggleList}
           onOlder={loadOlder}
           onReload={loadThread}
           onSend={handleSend}

@@ -30,8 +30,9 @@ import {
   Copy,
   Wallet,
 } from "lucide-react";
-import api, { getUsers, createUser, updateUser, deleteUser, testMetaCredentials, toggleUserBillingVisibility } from "../lib/api";
+import api, { getUsers, createUser, updateUser, deleteUser, testMetaCredentials, toggleUserBillingVisibility, setWebWhatsAppAccess } from "../lib/api";
 import { useToast } from "../components/ToastProvider";
+import LoadError from "../components/LoadError";
 
 export default function UsersManagementPage() {
   const router = useRouter();
@@ -89,6 +90,23 @@ export default function UsersManagementPage() {
     }
   };
 
+  const [togglingWeb, setTogglingWeb] = useState(null);
+
+  const handleToggleWebWhatsApp = async (user) => {
+    const allowed = !user.allow_web_whatsapp;
+    if (!allowed && !window.confirm(`Turn off WhatsApp Web for ${user.username}? Their linked numbers disconnect at once. Chats stay.`)) return;
+    setTogglingWeb(user.id);
+    try {
+      await setWebWhatsAppAccess(user.id, allowed);
+      setUsersList((prev) => prev.map((u) => (u.id === user.id ? { ...u, allow_web_whatsapp: allowed } : u)));
+      showSuccess(allowed ? `${user.username} can now link numbers in Settings.` : `WhatsApp Web is off for ${user.username}.`);
+    } catch (err) {
+      showError(err.response?.data?.error || "Could not change WhatsApp Web access.");
+    } finally {
+      setTogglingWeb(null);
+    }
+  };
+
   const [showPassword, setShowPassword] = useState(false);
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [testingMeta, setTestingMeta] = useState(false);
@@ -121,15 +139,17 @@ export default function UsersManagementPage() {
     fetchUsers();
   }, [router]);
 
+  const [loadError, setLoadError] = useState("");
   const fetchUsers = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const res = await getUsers();
       setUsersList(res.data.users || []);
     } catch (err) {
       console.error("Fetch users error:", err);
       const msg = err.response?.data?.error || "Failed to load users list.";
-      showError(msg);
+      setLoadError(msg);
       if (err.response?.status === 403) {
         router.push("/chat");
       }
@@ -644,6 +664,8 @@ export default function UsersManagementPage() {
         </div>
       </div>
 
+      {loadError && <LoadError text={loadError} onRetry={fetchUsers} />}
+
       {/* Main SaaS Accounts Table */}
       <div
         style={{
@@ -673,6 +695,9 @@ export default function UsersManagementPage() {
                 <th style={{ padding: "14px 18px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
                   Wallet page
                 </th>
+                <th style={{ padding: "14px 18px", textAlign: "left", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
+                  WhatsApp Web
+                </th>
                 <th style={{ padding: "14px 20px", textAlign: "right", color: "var(--ink-3)", fontWeight: 700, fontSize: "12.5px" }}>
                   Actions
                 </th>
@@ -681,14 +706,14 @@ export default function UsersManagementPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: "50px", textAlign: "center", color: "var(--ink-3)" }}>
+                  <td colSpan={7} style={{ padding: "50px", textAlign: "center", color: "var(--ink-3)" }}>
                     <RefreshCw size={24} className="animate-spin" style={{ margin: "0 auto 10px", color: "var(--royal)" }} />
                     <div style={{ fontWeight: 600 }}>Loading accounts...</div>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: "60px 20px", textAlign: "center" }}>
+                  <td colSpan={7} style={{ padding: "60px 20px", textAlign: "center" }}>
                     <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "var(--sunken)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px", color: "var(--ink-3)" }}>
                       <Users size={22} />
                     </div>
@@ -751,8 +776,7 @@ export default function UsersManagementPage() {
                               {user.created_at && <span>Since {new Date(user.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>}
                             </div>
                             {/* Password Badge with Show/Hide & Copy */}
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
-                              <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink-3)" }}>Password</span>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px", whiteSpace: "nowrap" }} title="Password">
                               <span
                                 style={{
                                   fontFamily: "monospace",
@@ -965,6 +989,28 @@ export default function UsersManagementPage() {
                           >
                             <Wallet size={13} />
                             <span>{user.show_billing !== false ? "Visible" : "Hidden"}</span>
+                          </button>
+                        )}
+                      </td>
+
+                      {/* May this client link numbers by QR or code? */}
+                      <td data-label="WhatsApp Web" style={{ padding: "16px 18px", whiteSpace: "nowrap" }}>
+                        {isMaster ? (
+                          <span style={{ fontSize: "12.5px", color: "var(--ink-3)", fontWeight: 600 }}>Always on</span>
+                        ) : user.parent_client_id ? (
+                          <span style={{ fontSize: "12.5px", color: "var(--ink-3)" }}>Same as client</span>
+                        ) : (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!!user.allow_web_whatsapp}
+                            aria-label={`WhatsApp Web for ${user.username}`}
+                            className="switch"
+                            disabled={togglingWeb === user.id}
+                            onClick={() => handleToggleWebWhatsApp(user)}
+                          >
+                            <i />
+                            {user.allow_web_whatsapp ? "On" : "Off"}
                           </button>
                         )}
                       </td>

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { getTemplates, deleteTemplate } from "../lib/api";
+import { deleteTemplate, lastSeen, load } from "../lib/api";
+import LoadError from "../components/LoadError";
 import { LayoutTemplate, CheckCircle2, XCircle, Clock, Trash2, AlertTriangle, X } from "lucide-react";
 import { useToast } from "../components/ToastProvider";
 
@@ -20,12 +21,14 @@ export default function TemplateLibraryPage() {
 
   async function fetchTemplates() {
     try {
-      setLoading(true);
+      const saved = lastSeen("/api/templates", { refresh: "true" });
+      if (saved) setTemplates(saved);
+      setLoading(!saved);
       setError("");
-      const res = await getTemplates({ refresh: "true" });
+      const res = await load("/api/templates", { refresh: "true" });
       setTemplates(res.data || []);
     } catch (err) {
-      setError("Failed to fetch templates. Make sure your Meta API credentials are correct.");
+      setError(err.response?.data?.error || "Templates did not load.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -82,13 +85,9 @@ export default function TemplateLibraryPage() {
       </div>
 
       <div className="page-content">
-        {error && (
-          <div style={{ background: "rgba(255, 0, 0, 0.1)", color: "red", padding: "12px", borderRadius: "8px", marginBottom: "20px" }}>
-            {error}
-          </div>
-        )}
+        {error && <LoadError text={error} onRetry={fetchTemplates} />}
 
-        {loading ? (
+        {error && templates.length === 0 ? null : loading ? (
           <div className="loading-container">
             <div className="loading-spinner" />
           </div>

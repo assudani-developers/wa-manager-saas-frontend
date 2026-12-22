@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowLeft, ChevronDown, ChevronUp, Copy, Info, Mail, MoreVertical, Phone, Pin, PinOff, Reply, Search, Trash2, X,
+  ArrowDown, ArrowLeft, ChevronDown, ChevronUp, Copy, Info, Mail, MoreVertical, PanelLeftClose, PanelLeftOpen, Phone, Pin, PinOff, Reply, Search, Trash2, X,
 } from "lucide-react";
 import { useToast } from "../../components/ToastProvider";
 import Bubble from "./Bubble";
@@ -13,7 +13,7 @@ import { Avatar } from "./ChatList";
 import { dayKey, dayLabel, displayName, previewText, templateNameOf, timeLeft } from "../lib";
 
 export default function ChatWindow({
-  contact, thread, templates, readOnly, master, clients, onBack, onOlder, onReload, onSend, onRetry, onTemplateSent,
+  contact, thread, templates, readOnly, master, clients, onBack, listHidden, onToggleList, onOlder, onReload, onSend, onRetry, onTemplateSent,
   onDeleteMessage, onDeleteContact, onPin, onUnread, onAssign, onContactSaved, onCampaign,
 }) {
   const { showSuccess } = useToast();
@@ -204,9 +204,16 @@ export default function ChatWindow({
     return () => window.removeEventListener("keydown", onKey);
   }, [viewing, searching, quote, showInfo]);
 
-  const isOpen = replyWindow?.open && new Date(replyWindow.expires_at) > new Date();
+  // Which number a reply leaves from: the one this chat last used, unless another is picked
+  const webSenders = thread.webSenders || [];
+  const [picked, setPicked] = useState(null);
+  const fallback = webSenders.some((s) => s.id === thread.replySenderId) ? thread.replySenderId : "official";
+  const senderId = webSenders.some((s) => s.id === picked) || picked === "official" ? picked : fallback;
+  const linked = webSenders.find((s) => s.id === senderId) || null;
+  const windowOpen = replyWindow?.open && new Date(replyWindow.expires_at) > new Date();
+  const isOpen = linked ? linked.connected : windowOpen;
   const send = (payload) => {
-    onSend(contact, { ...payload, quote });
+    onSend(contact, { ...payload, quote, channelId: webSenders.length ? senderId : null });
     setQuote(null);
   };
 
@@ -230,13 +237,17 @@ export default function ChatWindow({
       >
         <header className="ch-head">
           <button type="button" className="ch-icon ch-back" aria-label="Back to chats" onClick={onBack}><ArrowLeft size={22} /></button>
+          <button type="button" className="ch-icon ch-toggle" title={listHidden ? "Show the chat list" : "Hide the chat list"} aria-label={listHidden ? "Show the chat list" : "Hide the chat list"} aria-expanded={!listHidden} onClick={onToggleList}>
+            {listHidden ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+          </button>
           <button type="button" className="ch-who" onClick={() => setShowInfo(!showInfo)} title="Contact details">
             <Avatar contact={contact} size={42} />
             <span>
               <strong>{name}</strong>
               <small>
                 {contact.name && contact.name !== "Unknown" && <i>+{contact.phone_number}</i>}
-                {replyWindow && <b className={isOpen ? "yes" : "no"}>{isOpen ? `${timeLeft(replyWindow.expires_at)} left to reply` : "Template only"}</b>}
+                {linked && <b className={linked.connected ? "yes" : "no"}>{linked.connected ? "On WhatsApp Web" : "WhatsApp Web is not connected"}</b>}
+                {!linked && replyWindow && <b className={isOpen ? "yes" : "no"}>{isOpen ? `${timeLeft(replyWindow.expires_at)} left to reply` : "Template only"}</b>}
               </small>
             </span>
           </button>
@@ -330,6 +341,10 @@ export default function ChatWindow({
           ready={!!replyWindow}
           readOnly={readOnly}
           quote={quote}
+          webSenders={webSenders}
+          senderId={senderId}
+          onSender={setPicked}
+          linked={linked}
           onClearQuote={() => setQuote(null)}
           onSend={send}
           onTemplateSent={onTemplateSent}

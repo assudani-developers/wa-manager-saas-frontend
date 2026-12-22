@@ -22,18 +22,21 @@ import {
   Cpu,
   Users,
   UserPlus,
+  QrCode,
   Trash2,
 } from "lucide-react";
 import api, {
   getAccountHealth,
   getTeamMembers,
   createTeamMember,
+  getLinkedNumbers,
   deleteTeamMember,
 } from "../lib/api";
 import { useToast } from "../components/ToastProvider";
 import { getSocket } from "../lib/socket";
 import { getUser } from "../lib/session";
 import brand from "../lib/brand";
+import LinkedNumbers from "./LinkedNumbers";
 
 const getTierDescription = (tier) => {
   const tierDescriptions = {
@@ -113,6 +116,23 @@ export default function SettingsPage() {
   const [success, setSuccess] = useState("");
 
   const [copiedKey, setCopiedKey] = useState(null);
+
+  // WhatsApp Web shows only where the administrator has turned it on
+  const [webAllowed, setWebAllowed] = useState(false);
+  useEffect(() => {
+    const check = () =>
+      getLinkedNumbers()
+        .then((res) => {
+          setWebAllowed(res.data.allowed);
+          if (!res.data.allowed) setActiveTab((tab) => (tab === "linked" ? "credentials" : tab));
+        })
+        .catch(() => {});
+    check();
+    const socket = getSocket();
+    const onChange = (data) => data.allowed !== undefined && check();
+    socket.on("web_whatsapp_changed", onChange);
+    return () => socket.off("web_whatsapp_changed", onChange);
+  }, []);
 
   // Team State
   const [teamMembers, setTeamMembers] = useState([]);
@@ -256,14 +276,17 @@ export default function SettingsPage() {
     }
   };
 
+  const linkedTab = webAllowed ? [{ id: "linked", label: "WhatsApp Web", icon: QrCode }] : [];
   const visibleTabs = isClientView
     ? [
+        ...linkedTab,
         { id: "credentials", label: "Username and password", icon: UserCog },
         // Only the workspace owner can manage team logins
         ...(getUser()?.parent_client_id ? [] : [{ id: "team", label: "Team", icon: Users }]),
       ]
     : [
         { id: "account", label: "WhatsApp number", icon: Smartphone },
+        ...linkedTab,
         { id: "credentials", label: "Username and password", icon: UserCog },
         { id: "webhook", label: "Webhook", icon: Webhook },
         { id: "system", label: "System", icon: Cpu },
@@ -331,6 +354,11 @@ export default function SettingsPage() {
       </div>
 
       <div className="page-content" style={{ maxWidth: "960px" }}>
+        {/* ========================================================= */}
+        {/* TAB 0: NUMBERS LINKED THROUGH WHATSAPP WEB */}
+        {/* ========================================================= */}
+        {activeTab === "linked" && <LinkedNumbers showAll={!isClientView} />}
+
         {/* ========================================================= */}
         {/* TAB 1: META CLOUD ACCOUNT HEALTH (MASTER ADMIN ONLY) */}
         {/* ========================================================= */}

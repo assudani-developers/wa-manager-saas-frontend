@@ -1,11 +1,12 @@
 import axios from "axios";
 import { clearSession } from "./session";
+import { plainReason, requestReason } from "./errors";
 
 const getBaseUrl = () => {
   return (process.env.NEXT_PUBLIC_API_URL || "https://wa-kapil.piyushassudani.in").replace(/\/+$/, "");
 };
 
-const API_URL = getBaseUrl();
+export const API_URL = getBaseUrl();
 
 const api = axios.create({
   baseURL: API_URL,
@@ -32,6 +33,56 @@ api.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
+// What each screen showed last. Opening it again shows that at once, while the fresh numbers load.
+const seen = new Map();
+const SEEN_LIMIT = 40;
+const seenKey = (url, params) =>
+  JSON.stringify([
+    localStorage.getItem("token"),
+    localStorage.getItem("active_client_id"),
+    url,
+    Object.entries(params || {}).filter(([, v]) => v !== undefined).sort(),
+  ]);
+
+/** The last answer to this same request in this tab, or null. */
+export const lastSeen = (url, params) => (typeof window === "undefined" ? null : seen.get(seenKey(url, params)) || null);
+
+/** GET that remembers its answer for `lastSeen`. */
+export const load = async (url, params) => {
+  const key = seenKey(url, params);
+  const res = await api.get(url, { params });
+  seen.delete(key);
+  seen.set(key, res.data);
+  if (seen.size > SEEN_LIMIT) seen.delete(seen.keys().next().value);
+  return res;
+};
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A short break in the internet should not show an error. Only reading is repeated, never sending.
+api.interceptors.response.use(undefined, async (error) => {
+  const { config } = error;
+  const broken = !error.response ? error.code === "ERR_NETWORK" : [502, 503, 504].includes(error.response.status);
+  if (!broken || !config || config.method !== "get" || config.repeated || navigator.onLine === false) return Promise.reject(error);
+  config.repeated = true;
+  await wait(1000);
+  return api.request(config);
+});
+
+// Every screen reads `err.response.data.error`, so a clear reason is always put there
+api.interceptors.response.use(undefined, (error) => {
+  if (axios.isCancel(error)) return Promise.reject(error);
+  const reason = requestReason(error);
+  if (!error.response) {
+    error.noAnswer = true;
+    error.response = { status: 0, data: {} };
+  }
+  const { data } = error.response;
+  const known = data && typeof data === "object" && !(data instanceof Blob) ? data : {};
+  if (reason) error.response.data = { ...known, error: reason, ...(known.details ? { details: plainReason(known.details) } : {}) };
+  return Promise.reject(error);
+});
 
 // An expired or suspended login goes back to the sign-in page instead of showing empty screens
 api.interceptors.response.use(
@@ -102,6 +153,24 @@ export const updateUser = (id, data) => api.put(`/api/users/${id}`, data);
 export const deleteUser = (id) => api.delete(`/api/users/${id}`);
 export const toggleUserBillingVisibility = (id, show_billing) => api.patch(`/api/users/${id}/billing-visibility`, { show_billing });
 
+export const setWebWhatsAppAccess = (id, allowed) => api.patch(`/api/users/${id}/web-whatsapp`, { allowed });
+
+// Numbers linked through WhatsApp Web
+export const getLinkedNumbers = () => api.get("/api/web-whatsapp");
+export const getAllLinkedNumbers = () => api.get("/api/web-whatsapp/all");
+export const getLinkedNumber = (id) => api.get(`/api/web-whatsapp/${id}`);
+export const linkNumber = (data) => api.post("/api/web-whatsapp", data);
+export const reconnectNumber = (id, data) => api.post(`/api/web-whatsapp/${id}/connect`, data);
+export const updateLinkedNumber = (id, data) => api.patch(`/api/web-whatsapp/${id}`, data);
+export const unlinkNumber = (id) => api.post(`/api/web-whatsapp/${id}/logout`);
+export const removeLinkedNumber = (id) => api.delete(`/api/web-whatsapp/${id}`);
+
+// API keys (master admin only)
+export const getApiKeys = () => api.get("/api/api-keys");
+export const getApiSenders = (userId) => api.get("/api/api-keys/senders", { params: { user_id: userId } });
+export const createApiKey = (data) => api.post("/api/api-keys", data);
+export const stopApiKey = (id) => api.delete(`/api/api-keys/${id}`);
+
 export const getChannelConfig = () => api.get("/api/users/channel-config");
 
 export const saveChannelConfig = (data) => api.post("/api/users/channel-config", data);
@@ -109,7 +178,6 @@ export const saveChannelConfig = (data) => api.post("/api/users/channel-config",
 export const testMetaCredentials = (data) => api.post("/api/users/test-meta", data);
 
 
-export const getListContacts = (id) => api.get(`/api/contact_lists/${id}/contacts`);
 
 export const getMessages = (contactId, limit = 100, offset = 0) =>
   api.get(`/api/messages/${contactId}`, { params: { limit, offset } });
@@ -117,18 +185,19 @@ export const getMessages = (contactId, limit = 100, offset = 0) =>
 export const markMessagesAsRead = (contactId) =>
   api.put(`/api/messages/${contactId}/read`);
 
-export const sendMessage = (contactId, message, { replyTo, clientRef } = {}) =>
-  api.post(`/api/messages/${contactId}`, { message, reply_to: replyTo, client_ref: clientRef });
+export const sendMessage = (contactId, message, { replyTo, clientRef, channelId } = {}) =>
+  api.post(`/api/messages/${contactId}`, { message, reply_to: replyTo, client_ref: clientRef, channel_id: channelId || undefined });
 
 export const deleteMessage = (messageId) =>
   api.delete(`/api/messages/${messageId}`);
 
-export const sendMedia = (contactId, file, { caption, replyTo, clientRef } = {}) => {
+export const sendMedia = (contactId, file, { caption, replyTo, clientRef, channelId } = {}) => {
   const formData = new FormData();
   formData.append("file", file);
   if (caption) formData.append("caption", caption);
   if (replyTo) formData.append("reply_to", replyTo);
   if (clientRef) formData.append("client_ref", clientRef);
+  if (channelId) formData.append("channel_id", channelId);
   return api.post(`/api/messages/${contactId}/media`, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
@@ -141,8 +210,6 @@ export const sendTemplate = (contactId, templateName, languageCode = "en_US", co
     components,
     channel_id: channelId || undefined,
   });
-
-export const getCampaigns = () => api.get("/api/campaigns");
 
 export const getCampaign = (id) => api.get(`/api/campaigns/${id}`);
 

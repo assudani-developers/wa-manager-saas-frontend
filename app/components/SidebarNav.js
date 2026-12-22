@@ -16,6 +16,9 @@ import {
   ShieldCheck,
   Wallet,
   Menu,
+  KeyRound,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import AccountHealthModal from "./AccountHealthModal";
 import BrandLogo from "./BrandLogo";
@@ -25,10 +28,24 @@ import { displayName, previewText } from "../chat/lib";
 import { getMe } from "../lib/api";
 import { clearSession, isMessageForWorkspace } from "../lib/session";
 
+const ME_EVERY = 60 * 1000;
+let meCheckedAt = 0;
+
 export default function SidebarNav() {
   const pathname = usePathname();
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [closed, setClosed] = useState(false);
+  useEffect(() => setClosed(document.documentElement.dataset.menu === "closed"), []);
+  const toggleClosed = () => {
+    const next = !closed;
+    setClosed(next);
+    if (next) document.documentElement.dataset.menu = "closed";
+    else delete document.documentElement.dataset.menu;
+    try {
+      localStorage.setItem("menu_closed", next ? "1" : "0");
+    } catch {}
+  };
   const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
   const [isMasterAdmin, setIsMasterAdmin] = useState(false);
   const [hasNewChat, setHasNewChat] = useState(false);
@@ -127,7 +144,9 @@ export default function SidebarNav() {
 
         // Live sync with backend
         const token = localStorage.getItem("token");
-        if (token) {
+        // Changes also arrive live, so once a minute is enough
+        if (token && (meCheckedAt === 0 || Date.now() - meCheckedAt > ME_EVERY)) {
+          meCheckedAt = Date.now();
           const res = await getMe();
           if (res.data?.user) {
             const freshUser = res.data.user;
@@ -180,7 +199,7 @@ export default function SidebarNav() {
     return null;
   }
 
-  const isMasterItem = isMasterAdmin ? [{ href: "/users", icon: ShieldCheck, label: "Clients" }] : [];
+  const isMasterItem = isMasterAdmin ? [{ href: "/users", icon: ShieldCheck, label: "Clients" }, { href: "/api-access", icon: KeyRound, label: "API" }] : [];
   const billingItem = isMasterAdmin || showBilling ? [{ href: "/billing", icon: Wallet, label: "Wallet", dot: hasWalletUpdate }] : [];
   const chatItem = { href: "/chat", icon: MessageCircle, label: "Chats", dot: hasNewChat };
   const campaignItem = { href: "/campaigns", icon: Megaphone, label: "Campaigns", dot: isCampaignActive };
@@ -204,6 +223,7 @@ export default function SidebarNav() {
   const isActive = (href) => pathname === href || pathname?.startsWith(`${href}/`);
 
   const handleLogout = () => {
+    meCheckedAt = 0;
     clearSession();
     router.replace("/login");
   };
@@ -225,6 +245,10 @@ export default function SidebarNav() {
         <Link href="/dashboard" className="sidebar-brand">
           <BrandLogo size={42} showText />
         </Link>
+        <button type="button" className="nav-item nav-toggle" title={closed ? "Open the menu" : "Close the menu"} aria-label={closed ? "Open the menu" : "Close the menu"} aria-expanded={!closed} onClick={toggleClosed}>
+          {closed ? <PanelLeftOpen size={19} strokeWidth={1.9} /> : <PanelLeftClose size={19} strokeWidth={1.9} />}
+          <span className="nav-label">Close menu</span>
+        </button>
 
         <div className="nav-group">
           {navItems.map((item) => (

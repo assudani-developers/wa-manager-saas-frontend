@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Users, Phone, MapPin, Plus, Trash2, X, Edit, AlertCircle, MessageSquare, UserX, Search } from "lucide-react";
-import { getListContacts, deleteContact, addContactToList, updateContact, deleteNotOnWaContacts } from "../../lib/api";
+import { deleteContact, addContactToList, updateContact, deleteNotOnWaContacts, lastSeen, load } from "../../lib/api";
+import LoadError from "../../components/LoadError";
 import { useToast } from "../../components/ToastProvider";
 
 export default function ListContactsPage() {
@@ -30,6 +31,7 @@ export default function ListContactsPage() {
   const [deletingNotOnWa, setDeletingNotOnWa] = useState(false);
   const [filterType, setFilterType] = useState("all"); // "all" | "not_on_wa" | "valid"
   const [searchQuery, setSearchQuery] = useState("");
+  const [shown, setShown] = useState(200); // a long list opens faster when only its first part is drawn
 
   useEffect(() => {
     fetchContacts();
@@ -37,12 +39,16 @@ export default function ListContactsPage() {
 
   async function fetchContacts() {
     try {
-      setLoading(true);
-      const res = await getListContacts(id);
+      const url = `/api/contact_lists/${id}/contacts`;
+      const saved = lastSeen(url);
+      if (saved) setContacts(saved);
+      setLoading(!saved);
+      setError(null);
+      const res = await load(url);
       setContacts(res.data);
     } catch (err) {
       console.error(err);
-      setError("Failed to load contacts for this list.");
+      setError(err.response?.data?.error || "These contacts did not load.");
     } finally {
       setLoading(false);
     }
@@ -76,7 +82,7 @@ export default function ListContactsPage() {
       showSuccess("Contact deleted successfully.");
     } catch (err) {
       console.error(err);
-      showError("Failed to delete contact");
+      showError(err.response?.data?.error || "Could not delete this contact.");
     }
   };
 
@@ -199,11 +205,7 @@ export default function ListContactsPage() {
       </div>
 
       <div className="page-content">
-        {error && (
-          <div style={{ background: "rgba(255, 0, 0, 0.1)", color: "red", padding: "12px", borderRadius: "8px", marginBottom: "20px" }}>
-            {error}
-          </div>
-        )}
+        {error && <LoadError text={error} onRetry={fetchContacts} />}
 
         {/* Filter Toolbar */}
         {!loading && contacts.length > 0 && (
@@ -296,7 +298,7 @@ export default function ListContactsPage() {
           </div>
         )}
 
-        {loading ? (
+        {error && contacts.length === 0 ? null : loading ? (
           <div className="loading-container">
             <div className="loading-spinner" />
           </div>
@@ -321,7 +323,7 @@ export default function ListContactsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredContacts.map((c) => (
+                {filteredContacts.slice(0, shown).map((c) => (
                   <tr key={c.id} style={{ borderBottom: "1px solid var(--border-color)" }}>
                     <td style={{ padding: "16px 20px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -393,6 +395,13 @@ export default function ListContactsPage() {
                 ))}
               </tbody>
             </table>
+            {filteredContacts.length > shown && (
+              <div className="show-more">
+                <button type="button" className="btn-secondary" onClick={() => setShown(shown + 500)}>
+                  Show more ({filteredContacts.length - shown} left)
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

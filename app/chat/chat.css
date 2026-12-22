@@ -101,6 +101,10 @@
 
 .ch-head { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--line); flex-shrink: 0; }
 .ch-back { display: none; }
+.ch.list-hidden .ch-list { display: none; }
+@media (max-width: 768px) {
+  .ch-toggle { display: none; }
+}
 .ch-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .ch-who > span:last-child { min-width: 0; line-height: 1.35; }
 .ch-who strong { display: block; font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -174,6 +178,8 @@
 .ch-send { flex-shrink: 0; width: 44px; height: 44px; margin-bottom: -1px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--royal); color: #fff; cursor: pointer; }
 .ch-send:hover { background: var(--royal-deep); }
 .ch-send:disabled { background: var(--line-strong); cursor: default; }
+.ch-from { display: flex; align-items: center; gap: 8px; padding: 8px 18px 0; font-size: 13.5px; color: var(--ink-3); }
+.ch-from select { min-width: 0; max-width: 260px; height: 32px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13.5px; }
 .ch-closed { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--gold-soft); color: var(--gold); }
 .ch-closed > svg { flex-shrink: 0; }
 .ch-closed p { flex: 1; font-size: 14.5px; color: var(--ink-2); }

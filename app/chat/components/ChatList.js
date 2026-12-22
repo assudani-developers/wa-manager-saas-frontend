@@ -33,7 +33,8 @@ export function Avatar({ contact, size = 48 }) {
   );
 }
 
-const ChatRow = memo(function ChatRow({ chat, open, draft, master, onOpen, onMenu }) {
+const ChatRow = memo(function ChatRow({ chat, open, draft, master, onOpen, onPoint, onMenu }) {
+  const pointing = useRef(null);
   const unread = Number(chat.unread_count || 0);
   const press = useLongPress((x, y) => onMenu(chat, x, y));
   return (
@@ -41,7 +42,10 @@ const ChatRow = memo(function ChatRow({ chat, open, draft, master, onOpen, onMen
       className={`ch-row ${open ? "open" : ""} ${unread ? "unread" : ""}`}
       {...press}
     >
-      <button type="button" className="ch-row-main" onClick={() => onOpen(chat)} aria-current={open ? "true" : undefined}>
+      <button type="button" className="ch-row-main" onClick={() => onOpen(chat)}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") pointing.current = setTimeout(() => onPoint(chat.id), 90); }}
+        onPointerLeave={() => clearTimeout(pointing.current)}
+        aria-current={open ? "true" : undefined}>
         <Avatar contact={chat} />
         <span className="ch-row-body">
           <span className="ch-row-top">
@@ -90,7 +94,7 @@ const emptyText = (view, query, campaign) => {
 };
 
 export default function ChatList({
-  view, onView, query, onQuery, chats, state, hasMore, onMore, onReload, openId, onOpen, onPin, onUnread, onRead, onNew,
+  view, onView, query, onQuery, chats, state, hasMore, onMore, onReload, openId, onOpen, onPoint, onPin, onUnread, onRead, onNew,
   campaigns, onCampaign, master, clients,
 }) {
   const [menu, setMenu] = useState(null);
@@ -222,7 +226,7 @@ export default function ChatList({
         ) : state === "error" ? (
           <div className="ch-empty">
             <strong>Chats did not load</strong>
-            <p>Check your internet connection.</p>
+            <p>Check your internet, then try again.</p>
             <button type="button" className="btn-secondary" onClick={onReload}>Try again</button>
           </div>
         ) : chats.length === 0 ? (
@@ -237,6 +241,7 @@ export default function ChatList({
                 draft={openId === chat.id ? "" : drafts.get(String(chat.id))?.trim() || ""}
                 master={master}
                 onOpen={onOpen}
+                onPoint={onPoint}
                 onMenu={openRowMenu}
               />
             ))}

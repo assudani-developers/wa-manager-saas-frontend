@@ -37,6 +37,8 @@ export default function NewCampaignPage() {
   const [isMasterAdmin, setIsMasterAdmin] = useState(false);
 
   // Scheduling states
+  const [linkedNumbers, setLinkedNumbers] = useState([]);
+  const [messageText, setMessageText] = useState("");
   const [isScheduled, setIsScheduled] = useState(false);
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("");
@@ -60,6 +62,7 @@ export default function NewCampaignPage() {
 
         const chList = channelsRes.data?.channels || [];
         setSenderChannels(chList);
+        setLinkedNumbers(channelsRes.data?.web_channels || []);
         const def = chList.find((c) => c.is_default) || chList[0];
         if (def) {
           setSelectedChannelId(def.id);
@@ -113,7 +116,17 @@ export default function NewCampaignPage() {
     };
   }, []);
 
-  const selectedTemplate = templates.find((t) => t.name === templateName);
+  // A linked WhatsApp Web number sends the client's own words; templates belong to Meta numbers
+  const linked = linkedNumbers.find((c) => c.id === selectedChannelId) || null;
+  const pickSender = (id) => {
+    const toLinked = linkedNumbers.some((c) => c.id === id);
+    if (toLinked !== !!linked) {
+      setMediaFile(null);
+      setSelectedGalleryMedia(null);
+    }
+    setSelectedChannelId(id);
+  };
+  const selectedTemplate = linked ? null : templates.find((t) => t.name === templateName);
   const headerComponent = selectedTemplate?.components?.find((c) => c.type === "HEADER");
   const bodyComponent = selectedTemplate?.components?.find((c) => c.type === "BODY");
   const footerComponent = selectedTemplate?.components?.find((c) => c.type === "FOOTER");
@@ -159,8 +172,8 @@ export default function NewCampaignPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!name.trim() || !templateName.trim() || selectedListIds.length === 0) {
-      showError("Please fill in campaign name, select a template, and choose at least one contact list.");
+    if (!name.trim() || !(linked ? messageText : templateName).trim() || selectedListIds.length === 0) {
+      showError(`Give the campaign a name, ${linked ? "write the message" : "choose a template"} and pick at least one contact list.`);
       setError("Please fill all fields and select at least one contact list");
       return;
     }
@@ -188,8 +201,11 @@ export default function NewCampaignPage() {
     try {
       const formData = new FormData();
       formData.append("name", name.trim());
-      formData.append("template_name", templateName.trim());
-      formData.append("language_code", languageCode);
+      if (linked) formData.append("message_text", messageText.trim());
+      else {
+        formData.append("template_name", templateName.trim());
+        formData.append("language_code", languageCode);
+      }
       formData.append("contact_list_ids", JSON.stringify(selectedListIds));
       formData.append("skip_already_sent", String(skipAlreadySent));
       if (batchSize && parseInt(batchSize, 10) > 0) {
@@ -202,7 +218,7 @@ export default function NewCampaignPage() {
         const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
         formData.append("scheduled_at", scheduledDateTime.toISOString());
       }
-      if (requiresMediaHeader) {
+      if (requiresMediaHeader || linked) {
         if (mediaFile) {
           formData.append("mediaFile", mediaFile);
         } else if (selectedGalleryMedia) {
@@ -215,7 +231,7 @@ export default function NewCampaignPage() {
       }
 
       // The same key is reused if this exact form is sent again after a network error, so nobody gets it twice
-      const details = [name, templateName, languageCode, selectedListIds, batchSize, skipAlreadySent, selectedChannelId, isScheduled && scheduleDate, isScheduled && scheduleTime, mediaFile?.name, selectedGalleryMedia?.id].join("|");
+      const details = [name, linked ? messageText : templateName, languageCode, selectedListIds, batchSize, skipAlreadySent, selectedChannelId, isScheduled && scheduleDate, isScheduled && scheduleTime, mediaFile?.name, selectedGalleryMedia?.id].join("|");
       if (launchKey.current?.details !== details) launchKey.current = { details, key: newRequestKey() };
 
       const res = await api.post("/api/campaigns", formData, {
@@ -332,7 +348,7 @@ export default function NewCampaignPage() {
                     return (
                       <div
                         key={chan.id}
-                        onClick={() => setSelectedChannelId(chan.id)}
+                        onClick={() => pickSender(chan.id)}
                         style={{
                           padding: "12px 14px",
                           borderRadius: "10px",
@@ -372,14 +388,68 @@ export default function NewCampaignPage() {
                     );
                   })}
                 </div>
-              ) : (
+              ) : linkedNumbers.length === 0 && (
                 <div style={{ padding: "12px 16px", background: "var(--bg-tertiary)", borderRadius: "10px", fontSize: "13.5px", color: "var(--text-secondary)" }}>
-                  Using Default WhatsApp Channel
+                  Using the company WhatsApp number
+                </div>
+              )}
+              {linkedNumbers.length > 0 && (
+                <div className="sender-picks" role="radiogroup" aria-label="Other numbers">
+                  {senderChannels.length === 0 && (
+                    <button type="button" role="radio" aria-checked={!linked} onClick={() => pickSender("company")}>
+                      <strong>Company WhatsApp</strong>
+                      <span>Official Meta number, uses templates</span>
+                    </button>
+                  )}
+                  {linkedNumbers.map((n) => (
+                    <button key={n.id} type="button" role="radio" aria-checked={linked?.id === n.id} disabled={!n.connected} onClick={() => pickSender(n.id)}>
+                      <strong>{n.display_phone_number}</strong>
+                      <span>{n.connected ? `WhatsApp Web${n.channel_name === "WhatsApp Web" ? "" : `, ${n.channel_name}`}` : "WhatsApp Web, not connected. Connect it in Settings."}</span>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
 
-            <div className="form-group">
+            {linked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="own-message">Message</label>
+                <textarea
+                  id="own-message"
+                  className="form-input"
+                  rows={6}
+                  maxLength={4096}
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value)}
+                  placeholder="Namaste {{name}}, our new collection is in store from Friday."
+                  required
+                />
+                <p style={{ margin: "8px 0 14px", fontSize: "13.5px", color: "var(--ink-3)" }}>
+                  <code>{"{{name}}"}</code> and <code>{"{{city}}"}</code> are filled in for each person.
+                </p>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                  {mediaFile || selectedGalleryMedia ? (
+                    <>
+                      <span style={{ fontSize: "14px" }}>Attached: <b>{mediaFile?.name || selectedGalleryMedia.original_name || "file from Media"}</b></span>
+                      <button type="button" className="btn-secondary" onClick={() => { setMediaFile(null); setSelectedGalleryMedia(null); }}><X size={16} /> Remove</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="btn-secondary" onClick={() => setIsMediaPickerOpen(true)}><FolderOpen size={16} /> Photo from Media</button>
+                      <label className="btn-secondary" style={{ cursor: "pointer" }}>
+                        <Upload size={16} /> Upload a file
+                        <input type="file" hidden accept="image/*,video/mp4,application/pdf" onChange={(e) => setMediaFile(e.target.files[0] || null)} />
+                      </label>
+                    </>
+                  )}
+                </div>
+                <div className="note-box">
+                  WhatsApp Web sends one message about every 8 seconds and stops at this number&apos;s daily limit. Message people who know you: WhatsApp can block a number that many people report.
+                </div>
+              </div>
+            )}
+
+            {!linked && <div className="form-group">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <label className="form-label">Meta Template</label>
                 <Link href="/templates/new" style={{ fontSize: "12.5px", color: "var(--accent)", textDecoration: "none", fontWeight: "500" }}>
@@ -409,7 +479,7 @@ export default function NewCampaignPage() {
                   ))}
                 </select>
               )}
-            </div>
+            </div>}
 
             {requiresMediaHeader && (
               <div className="form-group" style={{ background: "var(--bg-tertiary)", padding: "20px", borderRadius: "14px", border: "1px dashed var(--border-color)", marginBottom: "24px" }}>
@@ -708,7 +778,7 @@ export default function NewCampaignPage() {
               </div>
 
               <div style={{ marginTop: "12px", fontSize: "12.5px", color: "var(--text-muted)", lineHeight: 1.5 }}>
-                Auto-pause enabled: campaign automatically pauses if wallet funds run out, Meta returns a payment/account error, or 3 consecutive messages fail. Resume continues from remaining &amp; failed contacts without resending delivered ones.
+                The campaign pauses by itself if money runs out, the number has a problem, or 3 messages fail in a row. When you resume, only people who have not received it are messaged. Nobody gets the same campaign twice.
               </div>
             </div>
 
@@ -716,7 +786,7 @@ export default function NewCampaignPage() {
               <button
                 type="submit"
                 className="btn-primary"
-                disabled={submitting || !name.trim() || !templateName.trim() || selectedListIds.length === 0 || (isScheduled && (!scheduleDate || !scheduleTime))}
+                disabled={submitting || !name.trim() || !(linked ? messageText : templateName).trim() || selectedListIds.length === 0 || (isScheduled && (!scheduleDate || !scheduleTime))}
               >
                 {submitting ? (
                   <>
@@ -748,7 +818,7 @@ export default function NewCampaignPage() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: "600", fontSize: "14.5px" }}>WhatsApp Preview</div>
                 <div style={{ fontSize: "12px", opacity: 0.85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {selectedTemplate ? selectedTemplate.name : "Select a template"}
+                  {linked ? linked.display_phone_number : selectedTemplate ? selectedTemplate.name : "Select a template"}
                 </div>
               </div>
               <span style={{ fontSize: "11.5px", padding: "3px 7px", background: "rgba(255,255,255,0.2)", borderRadius: "4px", fontWeight: "600" }}>
@@ -758,7 +828,16 @@ export default function NewCampaignPage() {
 
             {/* Chat Wallpaper Area */}
             <div style={{ padding: "18px 14px", backgroundColor: "#efeae2", backgroundImage: "radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px)", backgroundSize: "16px 16px", minHeight: "360px" }}>
-              {selectedTemplate ? (
+              {linked ? (
+                <div style={{ background: "white", borderRadius: "10px", borderTopLeftRadius: "2px", padding: "12px", boxShadow: "var(--shadow-sm)", maxWidth: "96%", fontSize: "14px", lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                  {previewMediaUrl && (mediaFile?.type?.startsWith("video/")
+                    ? <video src={previewMediaUrl} controls style={{ width: "100%", borderRadius: "6px", marginBottom: "8px" }} />
+                    : <img src={previewMediaUrl} alt="" style={{ width: "100%", maxHeight: "300px", objectFit: "contain", borderRadius: "6px", marginBottom: "8px" }} />)}
+                  {messageText.trim()
+                    ? messageText.replace(/\{\{\s*(name|1)\s*\}\}/gi, "Asha").replace(/\{\{\s*(city|2)\s*\}\}/gi, "Indore")
+                    : <span style={{ color: "var(--ink-3)" }}>Your message shows here as you type.</span>}
+                </div>
+              ) : selectedTemplate ? (
                 <div style={{ background: "white", borderRadius: "10px", padding: "12px", boxShadow: "var(--shadow-sm)", maxWidth: "96%", borderTopLeftRadius: "2px" }}>
                   {/* Header Image / Media */}
                   {requiresMediaHeader && (

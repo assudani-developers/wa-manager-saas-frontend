@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Upload, Users, FileSpreadsheet, X, CheckCircle2, Trash2, Plus, Filter } from "lucide-react";
 import Link from "next/link";
-import api, { deleteContactList } from "../lib/api";
+import api, { deleteContactList, lastSeen, load } from "../lib/api";
+import LoadError from "../components/LoadError";
 import { getSocket } from "../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../components/ToastProvider";
@@ -51,23 +52,33 @@ export default function ContactsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
-  const fetchLists = async () => {
+  const [loadError, setLoadError] = useState("");
+  const latest = useRef(0);
+  const fetchLists = async ({ first = false } = {}) => {
+    const request = ++latest.current;
     try {
       const params = {};
       if (selectedClientId && selectedClientId !== "all") {
         params.client_id = selectedClientId;
       }
-      const res = await api.get("/api/contact_lists", { params });
+      if (first) {
+        const saved = lastSeen("/api/contact_lists", params);
+        setLists(saved || []);
+        setLoading(!saved);
+      }
+      const res = await load("/api/contact_lists", params);
+      if (request !== latest.current) return; // another client was picked meanwhile
       setLists(res.data || []);
+      setLoadError("");
     } catch (err) {
-      console.error("Failed to fetch contact lists:", err);
+      if (request === latest.current && (first || !lastSeen("/api/contact_lists", selectedClientId === "all" ? {} : { client_id: selectedClientId }))) setLoadError(err.response?.data?.error || "Contact lists did not load.");
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLists();
+    fetchLists({ first: true });
   }, [selectedClientId]);
 
   // Real-time socket updates for contact lists
@@ -127,7 +138,7 @@ export default function ContactsPage() {
       socket.off("contact_updated", handleUpdate);
       socket.off("campaign_progress", handleUpdate);
     };
-  }, []);
+  }, [selectedClientId]);
 
   const handleDeleteList = async (id) => {
     if (!confirm("Are you sure you want to delete this entire contact list? All contacts in this list will also be removed.")) return;
@@ -334,7 +345,8 @@ export default function ContactsPage() {
       </div>
 
       <div className="page-content">
-        {loading ? (
+        {loadError && <LoadError text={loadError} onRetry={() => fetchLists({ first: true })} />}
+        {loadError && lists.length === 0 ? null : loading ? (
           <div className="loading-container">
             <div className="loading-spinner" />
           </div>

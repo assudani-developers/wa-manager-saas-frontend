@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getMedia, uploadMedia, deleteMedia, normalizeMediaUrl } from "../lib/api";
+import { uploadMedia, deleteMedia, lastSeen, load, normalizeMediaUrl } from "../lib/api";
+import LoadError from "../components/LoadError";
 import { Upload, Trash2, Image as ImageIcon, Video, FileText } from "lucide-react";
 import { useToast } from "../components/ToastProvider";
 
@@ -19,11 +20,14 @@ export default function MediaLibraryPage() {
 
   async function fetchMedia() {
     try {
-      setLoading(true);
-      const res = await getMedia();
+      const saved = lastSeen("/api/media");
+      if (saved) setMedia(saved);
+      setLoading(!saved);
+      setError("");
+      const res = await load("/api/media");
       setMedia(res.data);
     } catch (err) {
-      setError("Failed to fetch media library.");
+      setError(err.response?.data?.error || "Your files did not load.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -80,13 +84,9 @@ export default function MediaLibraryPage() {
       </div>
 
       <div className="page-content">
-        {error && (
-          <div style={{ background: "rgba(255, 0, 0, 0.1)", color: "red", padding: "12px", borderRadius: "8px", marginBottom: "20px" }}>
-            {error}
-          </div>
-        )}
+        {error && <LoadError text={error} onRetry={fetchMedia} />}
 
-        {loading ? (
+        {error && media.length === 0 ? null : loading ? (
           <div className="loading-container">
             <div className="loading-spinner" />
           </div>

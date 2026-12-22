@@ -21,12 +21,13 @@ export function ToastProvider({ children }) {
       title: title || (type === "success" ? "Success" : type === "error" ? "Error" : type === "warning" ? "Notice" : "Information"),
     };
 
-    setToasts((prev) => [...prev, newToast]);
+    // The same message is shown once, however many requests failed for the same reason
+    setToasts((prev) => [...prev.filter((t) => t.type !== type || t.message !== newToast.message), newToast].slice(-4));
 
-    // Auto-remove after 4.5 seconds
+    // Errors stay longer: there is more to read
     setTimeout(() => {
       removeToast(id);
-    }, 4500);
+    }, type === "error" ? 8000 : 4500);
   }, [removeToast]);
 
   const showSuccess = useCallback((message, title) => addToast("success", message, title), [addToast]);

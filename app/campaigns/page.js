@@ -3,10 +3,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { Plus, Megaphone, Trash2, Zap, Filter, Play, Pause } from "lucide-react";
-import api, { getCampaigns, deleteCampaign } from "../lib/api";
+import api, { deleteCampaign, lastSeen, load } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../components/ToastProvider";
+import LoadError from "../components/LoadError";
 import RepliesLink from "../components/RepliesLink";
 import { isMessageForWorkspace } from "../lib/session";
 
@@ -14,6 +15,8 @@ export default function CampaignsPage() {
   const { showSuccess, showError } = useToast();
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const latest = useRef(0);
   const [liveEvent, setLiveEvent] = useState(null);
 
   // Master Admin client filtering
@@ -41,18 +44,25 @@ export default function CampaignsPage() {
   }, []);
 
   const fetchCampaigns = async (isSilent = false) => {
+    const request = ++latest.current;
     try {
-      if (!isSilent) setLoading(true);
       const params = {};
       if (selectedClientId && selectedClientId !== "all") {
         params.client_id = selectedClientId;
       }
-      const res = await api.get("/api/campaigns", { params });
+      const saved = isSilent ? null : lastSeen("/api/campaigns", params);
+      if (!isSilent) {
+        setCampaigns(saved || []);
+        setLoading(!saved);
+      }
+      const res = await load("/api/campaigns", params);
+      if (request !== latest.current) return; // another client was picked meanwhile
       setCampaigns(res.data || []);
+      setLoadError("");
     } catch (err) {
-      console.error("Failed to fetch campaigns:", err);
+      if (request === latest.current && (!isSilent || !lastSeen("/api/campaigns", selectedClientId === "all" ? {} : { client_id: selectedClientId }))) setLoadError(err.response?.data?.error || "Campaigns did not load.");
     } finally {
-      if (!isSilent) setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
 
@@ -107,13 +117,17 @@ export default function CampaignsPage() {
   }, [selectedClientId]);
 
   const lastSyncRef = useRef(0);
+  const syncTimer = useRef(null);
   const throttledSync = useCallback(() => {
-    const now = Date.now();
-    if (now - lastSyncRef.current > 5000) {
-      lastSyncRef.current = now;
+    if (syncTimer.current) return;
+    // The last change is always picked up, even when many arrive together
+    syncTimer.current = setTimeout(() => {
+      syncTimer.current = null;
+      lastSyncRef.current = Date.now();
       fetchCampaigns(true);
-    }
+    }, Math.max(400, 4000 - (Date.now() - lastSyncRef.current)));
   }, [selectedClientId]);
+  useEffect(() => () => { clearTimeout(syncTimer.current); syncTimer.current = null; }, [throttledSync]);
 
   // Real-time socket updates for campaigns list
   useEffect(() => {
@@ -124,15 +138,8 @@ export default function CampaignsPage() {
         setCampaigns((prev) =>
           prev.map((c) => {
             if (String(c.id) === String(data.campaignId)) {
-              const newSent = data.success ? (Number(c.total_sent) || 0) + 1 : (Number(c.total_sent) || 0);
-              const newFailed = !data.success ? (Number(c.total_failed) || 0) + 1 : (Number(c.total_failed) || 0);
-              const newMessages = (Number(c.total_messages) || 0) + 1;
-              return {
-                ...c,
-                total_sent: newSent,
-                total_failed: newFailed,
-                total_messages: newMessages,
-              };
+              // Failures come from the next refresh: this person may have failed before and is counted once
+              return { ...c, total_reached: (Number(c.total_reached) || 0) + (data.success ? 1 : 0) };
             }
             return c;
           })
@@ -289,7 +296,8 @@ export default function CampaignsPage() {
       )}
 
       <div className="page-content">
-        {loading && campaigns.length === 0 ? (
+        {loadError && <LoadError text={loadError} onRetry={() => fetchCampaigns(false)} />}
+        {loadError && campaigns.length === 0 ? null : loading && campaigns.length === 0 ? (
           <div className="loading-container">
             <div className="loading-spinner" />
           </div>
@@ -460,7 +468,7 @@ export default function CampaignsPage() {
 
                 <div className="campaign-stats" style={{ flex: 1 }}>
                   <div className="campaign-stat">
-                    <div className="campaign-stat-value">{campaign.total_sent || 0}</div>
+                    <div className="campaign-stat-value">{campaign.total_reached ?? campaign.total_sent ?? 0}</div>
                     <div className="campaign-stat-label">Sent</div>
                   </div>
                   <div className="campaign-stat">
@@ -476,6 +484,16 @@ export default function CampaignsPage() {
                     <div className="campaign-stat-label failed">Failed</div>
                   </div>
                 </div>
+
+                {campaign.status !== "scheduled" && Number(campaign.total_messages) > 0 && (
+                  <p style={{ margin: "12px 0", fontSize: "13.5px", color: "var(--ink-2)", lineHeight: 1.5 }}>
+                    <b>{campaign.total_messages}</b> of {campaign.total_recipients} people tried.{" "}
+                    {Number(campaign.repeated_people) > 0
+                      ? <><b>{campaign.repeated_people}</b> tried again after failing.</>
+                      : "Nobody needed a second try."}
+                    {Number(campaign.waiting_count) > 0 && <> <b>{campaign.waiting_count}</b> must wait 24 hours.</>}
+                  </p>
+                )}
 
                 {campaign.status !== "scheduled" && <RepliesLink campaign={campaign} />}
 
@@ -585,7 +603,7 @@ export default function CampaignsPage() {
                           <span>
                             {actionLoadingId === campaign.id
                               ? "Resuming..."
-                              : `Resume (${Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages)))})`}
+                              : `${campaign.status === "scheduled" ? "Send now" : "Resume"} (${Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages)))})`}
                           </span>
                         </button>
                       </div>
@@ -608,7 +626,7 @@ export default function CampaignsPage() {
                           whiteSpace: "nowrap",
                         }}
                       >
-                        <span>Resend Failed ({campaign.total_failed})</span>
+                        <span>See {campaign.total_failed} failed</span>
                       </Link>
                     )}
                   </div>

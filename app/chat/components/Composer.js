@@ -11,7 +11,7 @@ const EMOJI = [..."😀😃😄😁😅😂🤣😊😇🙂😉😍🥰😘😋�
 const MAX_FILE = 16 * 1024 * 1024;
 
 const Composer = forwardRef(function Composer(
-  { contact, templates, isOpen, ready, readOnly, quote, quoteText, quoteName, onClearQuote, onSend, onTemplateSent },
+  { contact, templates, isOpen, ready, readOnly, quote, quoteText, quoteName, onClearQuote, onSend, onTemplateSent, webSenders = [], senderId, onSender, linked },
   ref
 ) {
   const { showError, showSuccess } = useToast();
@@ -117,7 +117,21 @@ const Composer = forwardRef(function Composer(
 
   return (
     <div className="ch-compose">
-      {closed ? (
+      {webSenders.length > 0 && (
+        <label className="ch-from">
+          Send from
+          <select value={senderId} onChange={(e) => onSender(e.target.value)}>
+            <option value="official">Official Meta number</option>
+            {webSenders.map((s) => <option key={s.id} value={s.id}>{s.display_phone_number} (WhatsApp Web)</option>)}
+          </select>
+        </label>
+      )}
+      {closed && linked ? (
+        <div className="ch-closed">
+          <Clock size={20} />
+          <p>{linked.display_phone_number} is not connected. Connect it in Settings, or choose another number above.</p>
+        </div>
+      ) : closed ? (
         <div className="ch-closed">
           <Clock size={20} />
           <p>WhatsApp allows free typing only within 24 hours of the customer&apos;s last message. Send a template now; when they reply, you can type again.</p>
@@ -175,7 +189,7 @@ const Composer = forwardRef(function Composer(
             <button type="button" className="ch-icon" title="Emoji" aria-label="Emoji" aria-pressed={panel === "emoji"} onClick={() => setPanel(panel === "emoji" ? null : "emoji")}><Smile size={22} /></button>
             <button type="button" className="ch-icon" title="Attach a photo, video or file" aria-label="Attach a file" onClick={() => picker.current.click()}><Paperclip size={21} /></button>
             <button type="button" className="ch-icon" title="Quick replies" aria-label="Quick replies" aria-pressed={showQuick} onClick={() => setPanel(panel === "quick" ? null : "quick")}><Zap size={21} /></button>
-            <button type="button" className="ch-icon ch-tplbtn" title="Send a template" aria-label="Send a template" onClick={() => setPicking(true)}><LayoutTemplate size={21} /></button>
+            {!linked && <button type="button" className="ch-icon ch-tplbtn" title="Send a template" aria-label="Send a template" onClick={() => setPicking(true)}><LayoutTemplate size={21} /></button>}
             <input ref={picker} type="file" hidden onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
             <textarea
               ref={input}

@@ -32,6 +32,7 @@ import {
   newRequestKey,
 } from "../lib/api";
 import { getSocket } from "../lib/socket";
+import LoadError from "../components/LoadError";
 import { useToast } from "../components/ToastProvider";
 
 // Message rates can be fractions of a paisa, so show up to four decimals when they matter
@@ -47,6 +48,7 @@ export default function BillingPage() {
   const [transactions, setTransactions] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
   // Filters
@@ -150,6 +152,7 @@ export default function BillingPage() {
         getBillingTransactions(txParams),
       ]);
 
+      setLoadError("");
       setSummary(sumRes.data);
       setTransactions(txRes.data.transactions || []);
       setTotalCount(txRes.data.total || 0);
@@ -174,7 +177,7 @@ export default function BillingPage() {
         window.location.replace("/dashboard");
         return;
       }
-      if (!isSilent) showError(err.response?.data?.error || "Failed to load billing data.");
+      if (!isSilent) setLoadError(err.response?.data?.error || "The wallet did not load.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -295,6 +298,7 @@ export default function BillingPage() {
 
   return (
     <div className="page-container overview">
+      {loadError && <LoadError text={loadError} onRetry={() => loadBillingData()} />}
       {/* Header Bar */}
       <div
         className="page-header"

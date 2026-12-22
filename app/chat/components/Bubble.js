@@ -5,6 +5,7 @@ import { ChevronDown, FileText, Megaphone, Play } from "lucide-react";
 import { normalizeMediaUrl } from "../../lib/api";
 import { Ticks } from "./ChatList";
 import useLongPress from "../useLongPress";
+import { deliveryReason } from "../../lib/errors";
 import { clock, isMediaLabel, mediaOf, previewText, templateNameOf } from "../lib";
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -126,8 +127,8 @@ function Bubble({ message: m, quoted, first, templates, find, flash, contactName
         </span>
       </div>
       {mine && m.status === "failed" && (
-        <p className="ch-fail" role="alert">
-          Not sent. {m.error_message}
+        <p className="ch-fail" role="alert" title={m.error_message || undefined}>
+          <strong>Not delivered.</strong> {deliveryReason(m.error_message)}
           {m.retry && <button type="button" onClick={() => onRetry(m)}>Try again</button>}
         </p>
       )}

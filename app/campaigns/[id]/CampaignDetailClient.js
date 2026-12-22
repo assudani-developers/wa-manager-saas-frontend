@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -23,11 +23,14 @@ import {
   Play,
   Pause
 } from "lucide-react";
-import api, { normalizeMediaUrl } from "../../lib/api";
+import api, { lastSeen, load, normalizeMediaUrl } from "../../lib/api";
+import { deliveryReason } from "../../lib/errors";
+import LoadError from "../../components/LoadError";
 import { getSocket } from "../../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../../components/ToastProvider";
 import RepliesLink from "../../components/RepliesLink";
+import SendRounds from "../../components/SendRounds";
 import { isMessageForWorkspace } from "../../lib/session";
 
 export default function CampaignDetailPage() {
@@ -39,9 +42,9 @@ export default function CampaignDetailPage() {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview"); // overview, messages, analytics
   const [filter, setFilter] = useState("all");
+  const [shown, setShown] = useState(100); // long reports open faster when only the first part is drawn
 
   const [isAdmin, setIsAdmin] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -63,18 +66,21 @@ export default function CampaignDetailPage() {
 
   const fetchData = useCallback(async (isSilent = false) => {
     try {
-      if (!isSilent) setLoading(true);
-      const [campRes, recRes, tmplRes] = await Promise.all([
-        api.get(`/api/campaigns/${id}`),
-        api.get(`/api/campaigns/${id}/recipients`),
-        api.get("/api/templates").catch(() => ({ data: [] }))
-      ]);
+      const [url, peopleUrl] = [`/api/campaigns/${id}`, `/api/campaigns/${id}/recipients`];
+      if (!isSilent) {
+        const saved = [lastSeen(url), lastSeen(peopleUrl)];
+        if (saved[0] && saved[1]) {
+          setCampaign(saved[0]);
+          setRecipients(saved[1]);
+        }
+        setLoading(!(saved[0] && saved[1]));
+        setError(null);
+      }
+      const [campRes, recRes] = await Promise.all([load(url), load(peopleUrl)]);
       setCampaign(campRes.data);
       setRecipients(recRes.data || []);
-      setTemplates(tmplRes.data || []);
     } catch (err) {
-      console.error("Failed to fetch campaign data:", err);
-      if (!isSilent) setError("Failed to load campaign data");
+      if (!isSilent) setError(err.response?.data?.error || "This campaign did not load.");
     } finally {
       if (!isSilent) setLoading(false);
     }
@@ -84,6 +90,17 @@ export default function CampaignDetailPage() {
     if (id) fetchData(false);
   }, [id, fetchData]);
 
+  // Only the message preview needs the templates, so the numbers do not wait for Meta
+  useEffect(() => {
+    let current = true;
+    const saved = lastSeen("/api/templates");
+    if (saved) setTemplates(saved);
+    load("/api/templates").then((res) => current && setTemplates(res.data || [])).catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, []);
+
   // Real-time Socket.io updates for live campaign progress & delivery status
   const lastSyncTime = useRef(0);
 
@@ -91,12 +108,14 @@ export default function CampaignDetailPage() {
     if (!id) return;
     const socket = getSocket();
 
+    // The last change is always picked up, even when many arrive together
+    let syncTimer = null;
     const throttledDataFetch = () => {
-      const now = Date.now();
-      if (now - lastSyncTime.current > 6000) {
-        lastSyncTime.current = now;
+      syncTimer = syncTimer || setTimeout(() => {
+        syncTimer = null;
+        lastSyncTime.current = Date.now();
         fetchData(true);
-      }
+      }, Math.max(400, 5000 - (Date.now() - lastSyncTime.current)));
     };
 
     const handleCampaignUpdate = (data) => {
@@ -125,9 +144,9 @@ export default function CampaignDetailPage() {
           prev.map((r) => {
             if (
               (data.meta_message_id && r.meta_message_id === data.meta_message_id) ||
-              (data.recipient && (r.phone_number === data.recipient || r.phone_number === `+${data.recipient}`))
+              (String(data.campaign_id) === String(id) && data.recipient && (r.phone_number === data.recipient || r.phone_number === `+${data.recipient}`))
             ) {
-              return { ...r, status: data.status };
+              return { ...r, status: data.status, error_message: data.status === "failed" ? data.error_message || r.error_message : null };
             }
             return r;
           })
@@ -164,6 +183,7 @@ export default function CampaignDetailPage() {
 
     return () => {
       clearTimeout(replyTimer);
+      clearTimeout(syncTimer);
       socket.off("new_message", handleReply);
       socket.off("campaign_progress", handleCampaignUpdate);
       socket.off("message_status", handleMessageStatus);
@@ -171,6 +191,7 @@ export default function CampaignDetailPage() {
     };
   }, [id, fetchData]);
 
+  const isLinked = campaign?.message_text != null; // sent from a WhatsApp Web number with the client's own words
   const template = templates?.find((t) => t.name === campaign?.template_name);
   const header = template?.components?.find((c) => c.type === "HEADER");
   const body = template?.components?.find((c) => c.type === "BODY");
@@ -187,6 +208,7 @@ export default function CampaignDetailPage() {
     const s = status?.toLowerCase() || "unknown";
     if (s === "failed") {
       const err = (errorMessage || "").toLowerCase();
+      if (/^not confirmed|^read e|^write e|socket hang up|econnreset|^timeout of/.test(err)) return "unconfirmed";
       if (err.includes("undeliverable") || err.includes("not on whatsapp") || err.includes("131026")) {
         return "not-on-whatsapp";
       }
@@ -235,6 +257,7 @@ export default function CampaignDetailPage() {
       "spam-filtered": 0,
       "rate-limit": 0,
       "template-mismatch": 0,
+      unconfirmed: 0,
       "other-failed": 0,
     };
 
@@ -267,6 +290,7 @@ export default function CampaignDetailPage() {
   const deliveredCount = categoryCounts.delivered;
   const sentCount = categoryCounts.sent;
   const failedCount = categoryCounts.failed;
+  const retryNow = Number(campaign?.retryable_failed_count || 0); // failed people who may be messaged again right now
   const repliedCount = Number(campaign?.reply_count || 0);
 
   const engagementRate = deliveredCount > 0 ? ((readCount / deliveredCount) * 100).toFixed(1) : "0.0";
@@ -274,7 +298,7 @@ export default function CampaignDetailPage() {
 
   const getStatusBadge = (status, errorMessage) => {
     const derivedStatus = getDerivedStatus(status, errorMessage);
-    const resolvedErr = errorMessage || "Meta delivery failed";
+    const resolvedErr = errorMessage || undefined; // WhatsApp's own words, for support
 
     switch (derivedStatus) {
       case "read":
@@ -304,13 +328,19 @@ export default function CampaignDetailPage() {
             <XCircle size={14} /> Not on WA
           </span>
         );
+      case "unconfirmed":
+        return (
+          <span style={{ color: "var(--ink-2)", background: "var(--sunken)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }} title={resolvedErr}>
+            <HelpCircle size={14} /> Not confirmed
+          </span>
+        );
       case "spam-filtered":
         return (
           <span
             style={{ color: "var(--red)", background: "var(--red-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
-            <ShieldAlert size={14} /> Spam / Blocked
+            <ShieldAlert size={14} /> WhatsApp limit
           </span>
         );
       case "rate-limit":
@@ -319,7 +349,7 @@ export default function CampaignDetailPage() {
             style={{ color: "var(--gold)", background: "var(--gold-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
-            <Zap size={14} /> Rate Limit
+            <Zap size={14} /> Too fast
           </span>
         );
       case "template-mismatch":
@@ -328,7 +358,7 @@ export default function CampaignDetailPage() {
             style={{ color: "var(--gold)", background: "var(--gold-soft)", padding: "3px 8px", borderRadius: "6px", display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: "600", fontSize: "12.5px" }}
             title={resolvedErr}
           >
-            <AlertTriangle size={14} /> Template Error
+            <AlertTriangle size={14} /> Template problem
           </span>
         );
       case "other-failed":
@@ -379,14 +409,8 @@ export default function CampaignDetailPage() {
 
       const res = await api.post(`/api/campaigns/${id}/retry`, payload);
       if (res.data?.success) {
-        showSuccess(res.data.message || `Successfully retried recipients.`);
-        if (res.data.new_campaign_id) {
-          setTimeout(() => {
-            router.push(`/campaigns/${res.data.new_campaign_id}`);
-          }, 1200);
-        } else {
-          await fetchData();
-        }
+        (res.data.resumed_count === 0 ? showError : showSuccess)(res.data.message);
+        await fetchData(true);
       } else {
         showError(res.data?.error || "Failed to retry campaign recipients.");
       }
@@ -413,8 +437,8 @@ export default function CampaignDetailPage() {
       }
       const res = await api.post(`/api/campaigns/${id}/resume`, payload);
       if (res.data?.success) {
-        showSuccess(res.data.message || "Campaign resumed successfully!");
-        setCampaign((prev) => (prev ? { ...prev, status: "in_progress", is_running: true } : prev));
+        (res.data.resumed_count === 0 ? showError : showSuccess)(res.data.message);
+        if (res.data.resumed_count > 0) setCampaign((prev) => (prev ? { ...prev, status: "in_progress", is_running: true } : prev));
         await fetchData(true);
       } else {
         showError(res.data?.error || "Failed to resume campaign.");
@@ -486,11 +510,12 @@ export default function CampaignDetailPage() {
     if (!campaign || !recipients.length) return null;
 
     const errorCategories = {
-      "not-on-whatsapp": { label: "Not on WhatsApp", count: 0, sample: "Recipient phone number is not registered on WhatsApp.", color: "var(--red)" },
-      "spam-filtered": { label: "Spam / Ecosystem Filtered", count: 0, sample: "Filtered by Meta customer frequency caps or spam protection.", color: "var(--red)" },
-      "rate-limit": { label: "Cloud API Rate Limit", count: 0, sample: "Meta messaging tier or Cloud API throughput limit exceeded.", color: "var(--gold)" },
-      "template-mismatch": { label: "Template Parameter Issue", count: 0, sample: "Header media or body parameter variables did not match template format.", color: "var(--gold)" },
-      "other-failed": { label: "Other Dispatch Failures", count: 0, sample: "Meta rejected the message during API dispatch.", color: "var(--ink-3)" },
+      "not-on-whatsapp": { label: "Not on WhatsApp", count: 0, sample: "The number is not on WhatsApp, or it cannot receive this message.", color: "var(--red)" },
+      "spam-filtered": { label: "WhatsApp marketing limit", count: 0, sample: "This person already got enough marketing messages. WhatsApp allows another try after 24 hours.", color: "var(--red)" },
+      "rate-limit": { label: "Sent too fast", count: 0, sample: "Too many messages went out at once. Try these people again later.", color: "var(--gold)" },
+      "template-mismatch": { label: "Template problem", count: 0, sample: "The photo or the blanks did not match the template WhatsApp approved.", color: "var(--gold)" },
+      unconfirmed: { label: "Not confirmed", count: 0, sample: "The connection broke before WhatsApp answered.", color: "var(--ink-2)" },
+      "other-failed": { label: "Other reasons", count: 0, sample: "WhatsApp did not accept the message.", color: "var(--ink-3)" },
     };
 
     recipients.forEach((r) => {
@@ -498,7 +523,7 @@ export default function CampaignDetailPage() {
         const derived = getDerivedStatus(r.status, r.error_message);
         if (errorCategories[derived]) {
           errorCategories[derived].count++;
-          if (r.error_message) errorCategories[derived].sample = r.error_message;
+          if (derived === "other-failed" && r.error_message) errorCategories[derived].sample = deliveryReason(r.error_message);
         } else {
           errorCategories["other-failed"].count++;
         }
@@ -620,18 +645,17 @@ export default function CampaignDetailPage() {
     );
   }
 
-  if (error || !campaign) {
+  if (!campaign) {
     return (
       <div className="page-container">
-        <div className="window-warning">
-          <span className="window-warning-text">{error || "Campaign not found"}</span>
-        </div>
+        <LoadError text={error || "This campaign was not found."} onRetry={() => fetchData(false)} />
       </div>
     );
   }
 
   return (
     <div className="page-container" style={{ background: "var(--canvas)" }}>
+      {error && <LoadError text={error} onRetry={() => fetchData(false)} />}
       {/* Page Header */}
       <div className="page-header" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: "16px", paddingBottom: 0, borderBottom: "none" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
@@ -642,13 +666,13 @@ export default function CampaignDetailPage() {
             <div>
               <h1 className="page-title" style={{ margin: 0 }}>{campaign.name}</h1>
               <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginTop: "4px" }}>
-                Created on {format(new Date(campaign.created_at), "d MMM yyyy, h:mm a")} with <strong>{campaign.template_name}</strong>
+                Created on {format(new Date(campaign.created_at), "d MMM yyyy, h:mm a")} {isLinked ? "from a WhatsApp Web number" : <>with <strong>{campaign.template_name}</strong></>}
               </p>
             </div>
           </div>
 
           {/* Action Buttons: Export to Excel (Admin Only) & Resend Failed */}
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", position: "relative" }}>
             {isAdmin && (
               <button
                 onClick={handleExportExcel}
@@ -742,7 +766,7 @@ export default function CampaignDetailPage() {
               </div>
             )}
 
-            {failedCount > 0 && (
+            {!campaign.is_running && retryNow > 0 && (
               <div style={{ position: "relative" }}>
                 <button
                   onClick={() => setShowRetryMenu((prev) => !prev)}
@@ -760,7 +784,7 @@ export default function CampaignDetailPage() {
                   }}
                 >
                   <RotateCw size={15} className={retrying ? "animate-spin" : ""} />
-                  {retrying ? "Resending..." : `Resend Failed (${failedCount})`}
+                  {retrying ? "Resending..." : `Try failed again (${retryNow})`}
                   <ChevronDown size={14} />
                 </button>
 
@@ -781,7 +805,7 @@ export default function CampaignDetailPage() {
                     }}
                   >
                     <div style={{ padding: "8px 12px", background: "var(--canvas)", fontSize: "12px", fontWeight: "700", color: "var(--ink-3)" }}>
-                      Resend Options
+                      Try again in this campaign
                     </div>
                     <button
                       onClick={() => handleRetry("all")}
@@ -801,8 +825,8 @@ export default function CampaignDetailPage() {
                       onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                       onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                     >
-                      <span style={{ fontWeight: "600", color: "var(--ink)" }}>Resend All Failed (New Campaign)</span>
-                      <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{failedCount}</span>
+                      <span style={{ fontWeight: "600", color: "var(--ink)" }}>Everyone who can be tried now</span>
+                      <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{retryNow}</span>
                     </button>
 
                     {categoryCounts["rate-limit"] > 0 && (
@@ -824,7 +848,7 @@ export default function CampaignDetailPage() {
                         onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                       >
-                        <span>Retry Rate Limit / Meta Errors</span>
+                        <span>Sent too fast</span>
                         <span style={{ background: "var(--gold-soft)", color: "var(--gold)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{categoryCounts["rate-limit"]}</span>
                       </button>
                     )}
@@ -848,57 +872,11 @@ export default function CampaignDetailPage() {
                         onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
                       >
-                        <span>Retry Spam / Filtered</span>
+                        <span>Stopped by the WhatsApp limit</span>
                         <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{categoryCounts["spam-filtered"]}</span>
                       </button>
                     )}
 
-                    {categoryCounts["not-on-whatsapp"] > 0 && (
-                      <button
-                        onClick={() => handleRetry("not-on-whatsapp")}
-                        style={{
-                          width: "100%",
-                          padding: "10px 14px",
-                          textAlign: "left",
-                          background: "none",
-                          border: "none",
-                          borderBottom: "1px solid var(--sunken)",
-                          cursor: "pointer",
-                          fontSize: "13.5px",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center"
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
-                      >
-                        <span>Retry numbers not on WhatsApp</span>
-                        <span style={{ background: "var(--red-soft)", color: "var(--red)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px", fontWeight: "700" }}>{categoryCounts["not-on-whatsapp"]}</span>
-                      </button>
-                    )}
-
-                    {filter !== "all" && filter !== "failed" && categoryCounts[filter] > 0 && (
-                      <button
-                        onClick={() => handleRetry(filter)}
-                        style={{
-                          width: "100%",
-                          padding: "10px 14px",
-                          textAlign: "left",
-                          background: "var(--royal-soft)",
-                          border: "none",
-                          cursor: "pointer",
-                          fontSize: "13.5px",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          color: "var(--royal)",
-                          fontWeight: "600"
-                        }}
-                      >
-                        <span>Retry Current Filtered View</span>
-                        <span style={{ background: "var(--royal-soft)", color: "var(--royal)", padding: "2px 6px", borderRadius: "10px", fontSize: "12px" }}>{categoryCounts[filter]}</span>
-                      </button>
-                    )}
                   </div>
                 )}
               </div>
@@ -945,6 +923,7 @@ export default function CampaignDetailPage() {
             {/* Left Column */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
               <RepliesLink campaign={campaign} />
+              <SendRounds campaign={campaign} />
 
               {/* Top Stats Cards */}
               <div className="stat-trio" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
@@ -959,9 +938,9 @@ export default function CampaignDetailPage() {
                   <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Of sent messages</div>
                 </div>
                 <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
-                  <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>Total Contacts</div>
+                  <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>People tried</div>
                   <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)" }}>{totalContacts}</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>All contacts selected for this campaign</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Of {campaign.total_recipients ?? totalContacts} in the lists</div>
                 </div>
               </div>
 
@@ -969,17 +948,17 @@ export default function CampaignDetailPage() {
               <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                 <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "4px" }}>Status Breakdown</h3>
                 <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "24px" }}>
-                  How far each message got.
+                  How far each person's message got. Everyone is counted once.
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {[
-                    { label: "Total Contacts", count: totalContacts, color: "var(--ink-3)" },
+                    { label: "People tried", count: totalContacts, color: "var(--ink-3)" },
                     { label: "Sent", count: sentCount, color: "var(--plum)" },
                     { label: "Delivered", count: deliveredCount, color: "var(--green)" },
                     { label: "Read", count: readCount, color: "var(--royal)" },
                     { label: "Replied", count: repliedCount, color: "var(--gold-bright)" },
-                    { label: "Failed (All)", count: failedCount, color: "var(--red)" },
+                    { label: "Still not received", count: failedCount, color: "var(--red)" },
                   ].map((stat) => (
                     <div key={stat.label}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", fontWeight: "500", marginBottom: "6px" }}>
@@ -1083,12 +1062,21 @@ export default function CampaignDetailPage() {
             {/* Right Column: Template Preview */}
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
               <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
-                <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "4px" }}>Message Template</h3>
+                <h3 style={{ fontSize: "16px", fontWeight: "600", marginBottom: "4px" }}>The message</h3>
                 <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "16px" }}>What people received.</p>
 
                 <div style={{ backgroundColor: "#efeae2", padding: "16px", borderRadius: "12px", backgroundImage: "radial-gradient(rgba(0,0,0,0.04) 1px, transparent 1px)", backgroundSize: "16px 16px" }}>
                   <div style={{ background: "white", padding: "12px", borderRadius: "8px", borderTopLeftRadius: "0", boxShadow: "var(--shadow-sm)", fontSize: "14.5px" }}>
-                    {template ? (
+                    {isLinked ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                        {campaignMediaUrl && (campaign.media_type === "video"
+                          ? <video src={campaignMediaUrl} controls style={{ width: "100%", maxHeight: "240px", borderRadius: "8px" }} />
+                          : campaign.media_type === "document"
+                          ? <span>📄 {campaignMediaUrl.split("/").pop()}</span>
+                          : <img src={campaignMediaUrl} alt="" style={{ width: "100%", maxHeight: "320px", objectFit: "contain", borderRadius: "8px" }} />)}
+                        <div style={{ whiteSpace: "pre-wrap", color: "var(--text-primary)" }}>{campaign.message_text}</div>
+                      </div>
+                    ) : template ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                         {header && header.format === "IMAGE" && (
                           campaignMediaUrl ? (
@@ -1176,7 +1164,7 @@ export default function CampaignDetailPage() {
                     <option value="not-on-whatsapp">Not on WhatsApp ({categoryCounts["not-on-whatsapp"]})</option>
                   )}
                   {categoryCounts["spam-filtered"] > 0 && (
-                    <option value="spam-filtered">Spam / Blocked ({categoryCounts["spam-filtered"]})</option>
+                    <option value="spam-filtered">WhatsApp limit ({categoryCounts["spam-filtered"]})</option>
                   )}
                   {categoryCounts["rate-limit"] > 0 && (
                     <option value="rate-limit">Rate Limit / Meta Errors ({categoryCounts["rate-limit"]})</option>
@@ -1184,6 +1172,7 @@ export default function CampaignDetailPage() {
                   {categoryCounts["template-mismatch"] > 0 && (
                     <option value="template-mismatch">Template Errors ({categoryCounts["template-mismatch"]})</option>
                   )}
+                  {categoryCounts.unconfirmed > 0 && <option value="unconfirmed">Not confirmed ({categoryCounts.unconfirmed})</option>}
                   {categoryCounts["other-failed"] > 0 && (
                     <option value="other-failed">Other Failures ({categoryCounts["other-failed"]})</option>
                   )}
@@ -1309,7 +1298,7 @@ export default function CampaignDetailPage() {
                     gap: "6px"
                   }}
                 >
-                  <ShieldAlert size={13} /> Spam <span>({categoryCounts["spam-filtered"]})</span>
+                  <ShieldAlert size={13} /> WhatsApp limit <span>({categoryCounts["spam-filtered"]})</span>
                 </button>
               )}
 
@@ -1355,6 +1344,20 @@ export default function CampaignDetailPage() {
                 </button>
               )}
 
+              {categoryCounts.unconfirmed > 0 && (
+                <button
+                  onClick={() => setFilter("unconfirmed")}
+                  style={{
+                    padding: "5px 12px", borderRadius: "20px", fontSize: "12.5px", fontWeight: "600", cursor: "pointer",
+                    background: filter === "unconfirmed" ? "var(--ink-2)" : "var(--sunken)",
+                    color: filter === "unconfirmed" ? "#fff" : "var(--ink-2)",
+                    border: "1px solid var(--line-strong)", display: "inline-flex", alignItems: "center", gap: "6px",
+                  }}
+                >
+                  <HelpCircle size={13} /> Not confirmed <span>({categoryCounts.unconfirmed})</span>
+                </button>
+              )}
+
               {categoryCounts["other-failed"] > 0 && (
                 <button
                   onClick={() => setFilter("other-failed")}
@@ -1392,15 +1395,19 @@ export default function CampaignDetailPage() {
                 </thead>
                 <tbody>
                   {filteredRecipients.length > 0 ? (
-                    filteredRecipients.map((r, i) => {
+                    filteredRecipients.slice(0, shown).map((r, i) => {
                       const isFailed = r.status === "failed";
                       const isRowRetrying = retryingId === r.id;
+                      const derived = getDerivedStatus(r.status, r.error_message);
+                      // WhatsApp's marketing limit lifts a day after the failed try
+                      const limitEnds = new Date(new Date(r.timestamp).getTime() + 24 * 60 * 60 * 1000);
+                      const retryAt = derived === "spam-filtered" && limitEnds > new Date() ? limitEnds : null;
 
                       return (
                         <tr key={r.id} style={{ borderBottom: i === filteredRecipients.length - 1 ? "none" : "1px solid var(--border-color)" }}>
                           <td style={{ padding: "14px 20px" }}>
                             <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14.5px" }}>{r.name || "Unknown Contact"}</div>
-                            <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "2px" }}>+{r.phone_number}</div>
+                            <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "2px", whiteSpace: "nowrap" }}>+{r.phone_number}</div>
                           </td>
                           <td style={{ padding: "14px 20px", fontSize: "12.5px" }}>
                             <span style={{ fontWeight: 600, color: "var(--ink-2)", background: "var(--sunken)", padding: "3px 8px", borderRadius: "6px", display: "inline-block" }}>
@@ -1409,6 +1416,11 @@ export default function CampaignDetailPage() {
                           </td>
                           <td style={{ padding: "14px 20px", fontSize: "13.5px" }}>
                             {getStatusBadge(r.status, r.error_message)}
+                            {r.tries > 1 && (
+                              <div style={{ marginTop: "4px", fontSize: "12.5px", color: "var(--ink-3)" }}>
+                                {isFailed ? `Failed ${r.tries} times` : `Received on a later try (${r.tries} tries)`}
+                              </div>
+                            )}
                             {r.replied_at && (
                               <div className="one-line" style={{ marginTop: "4px", maxWidth: "220px", color: "var(--gold)", fontWeight: 600 }} title={r.reply_body || ""}>
                                 Replied: {r.reply_body || "Sent a file"}
@@ -1416,7 +1428,7 @@ export default function CampaignDetailPage() {
                             )}
                           </td>
                           <td style={{ padding: "14px 20px", color: isFailed ? "var(--red)" : "var(--text-muted)", fontSize: "12.5px", maxWidth: "260px" }}>
-                            {r.error_message || (isFailed ? "Meta dispatch failure" : "—")}
+                            <span title={r.error_message || undefined}>{isFailed ? deliveryReason(r.error_message) : "—"}</span>
                           </td>
                           <td style={{ padding: "14px 20px", color: "var(--text-muted)", fontSize: "13.5px" }}>
                             {format(new Date(r.timestamp), "MMM d, h:mm a")}
@@ -1431,7 +1443,8 @@ export default function CampaignDetailPage() {
                                 <MessageSquare size={14} /> Open chat
                               </Link>
                             )}
-                            {isFailed && (
+                            {retryAt && <span style={{ fontSize: "12.5px", color: "var(--ink-3)" }}>Try after {format(retryAt, "d MMM, h:mm a")}</span>}
+                            {isFailed && !retryAt && !["not-on-whatsapp", "unconfirmed"].includes(derived) && (
                               <button
                                 onClick={() => handleRetry(null, r.id)}
                                 disabled={isRowRetrying || retrying}
@@ -1447,7 +1460,7 @@ export default function CampaignDetailPage() {
                                   alignItems: "center",
                                   gap: "4px"
                                 }}
-                                title="Resend template message to this recipient"
+                                title="Try this person again"
                               >
                                 <RotateCw size={12} className={isRowRetrying ? "animate-spin" : ""} />
                                 {isRowRetrying ? "Retrying..." : "Retry"}
@@ -1466,6 +1479,13 @@ export default function CampaignDetailPage() {
                   )}
                 </tbody>
               </table>
+              {filteredRecipients.length > shown && (
+                <div className="show-more">
+                  <button type="button" className="btn-secondary" onClick={() => setShown(shown + 500)}>
+                    Show more ({filteredRecipients.length - shown} left)
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1524,15 +1544,15 @@ export default function CampaignDetailPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
               <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", boxShadow: "var(--shadow-sm)", height: "100%" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                  <h3 style={{ fontSize: "16px", fontWeight: "600", margin: 0 }}>Categorized Error Analysis</h3>
+                  <h3 style={{ fontSize: "16px", fontWeight: "600", margin: 0 }}>Why messages failed</h3>
                         {failedCount > 0 && (
                     <span style={{ background: "var(--red-soft)", color: "var(--red)", fontSize: "12.5px", fontWeight: "700", padding: "2px 8px", borderRadius: "10px" }}>
-                      {failedCount} Total Failures
+                      {failedCount} people
                     </span>
                   )}
                 </div>
                 <p style={{ fontSize: "13.5px", color: "var(--text-muted)", marginBottom: "16px" }}>
-                  Delivery failures categorized by Meta Cloud API error codes
+                  People who have not received it, by reason
                 </p>
 
                 {analyticsData.activeErrorCategories.length > 0 ? (
@@ -1561,15 +1581,15 @@ export default function CampaignDetailPage() {
                           >
                             View Recipients ({item.count})
                           </button>
-                          <button
+                          {!["not-on-whatsapp", "unconfirmed"].includes(item.key) && <button
                             onClick={() => handleRetry(item.key)}
                             disabled={retrying}
                             className="btn-primary"
                             style={{ padding: "4px 10px", fontSize: "12.5px", background: item.color, borderColor: item.color }}
                           >
                             <RotateCw size={12} className={retrying ? "animate-spin" : ""} style={{ marginRight: "4px" }} />
-                            Resend Category
-                          </button>
+                            Try again
+                          </button>}
                         </div>
                       </div>
                     ))}

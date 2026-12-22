@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Plus, Check, CheckCheck } from "lucide-react";
 import { format, isToday, isYesterday, startOfMonth, endOfMonth } from "date-fns";
-import api, { getChatCampaigns } from "../lib/api";
+import api, { getChatCampaigns, lastSeen, load } from "../lib/api";
 import RepliesLink from "../components/RepliesLink";
 import { getSocket } from "../lib/socket";
 import { isMessageForWorkspace } from "../lib/session";
@@ -91,7 +91,11 @@ export default function DashboardPage() {
       if (!startDate || !endDate) return;
       const request = ++latestRequest.current;
       try {
-        const res = await api.get("/api/dashboard", { params: { startDate, endDate, nocache: fresh ? "1" : undefined } });
+        const saved = fresh ? null : lastSeen("/api/dashboard", { startDate, endDate });
+        if (saved) setStats(saved);
+        const res = fresh
+          ? await api.get("/api/dashboard", { params: { startDate, endDate, nocache: "1" } })
+          : await load("/api/dashboard", { startDate, endDate });
         if (request !== latestRequest.current) return; // a newer date range was picked meanwhile
         setStats(res.data);
         setError(null);
