@@ -19,6 +19,7 @@ import {
   KeyRound,
   PanelLeftClose,
   PanelLeftOpen,
+  QrCode,
 } from "lucide-react";
 import AccountHealthModal from "./AccountHealthModal";
 import BrandLogo from "./BrandLogo";
@@ -52,6 +53,7 @@ export default function SidebarNav() {
   const [isCampaignActive, setIsCampaignActive] = useState(false);
   const [hasWalletUpdate, setHasWalletUpdate] = useState(false);
   const [account, setAccount] = useState(null);
+  const [webAllowed, setWebAllowed] = useState(false);
   const [showBilling, setShowBilling] = useState(() => {
     if (typeof window !== "undefined") {
       try {
@@ -150,6 +152,7 @@ export default function SidebarNav() {
           const res = await getMe();
           if (res.data?.user) {
             const freshUser = res.data.user;
+            setWebAllowed(freshUser.web_whatsapp === true);
             const freshIsMaster = freshUser.role === "master_admin" || freshUser.username?.toLowerCase() === "piyushassudani";
             setIsMasterAdmin(freshIsMaster);
             if (!freshIsMaster) {
@@ -211,6 +214,7 @@ export default function SidebarNav() {
     { href: "/contacts", icon: Users, label: "Contacts" },
     { href: "/templates", icon: LayoutTemplate, label: "Templates" },
     { href: "/media", icon: ImageIcon, label: "Media" },
+    ...(isMasterAdmin || webAllowed ? [{ href: "/whatsapp-web", icon: QrCode, label: "WhatsApp Web" }] : []),
     ...billingItem,
     ...isMasterItem,
     { href: "/settings", icon: Settings, label: "Settings" },

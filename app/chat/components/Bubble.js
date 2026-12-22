@@ -11,7 +11,7 @@ import { clock, isMediaLabel, mediaOf, previewText, templateNameOf } from "../li
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Links, *bold*, _italic_ and ~struck~ text, the way WhatsApp shows them; `find` is highlighted. */
-function RichText({ text, find }) {
+export function RichText({ text, find }) {
   const mark = (part, key) => {
     if (!find) return part;
     return part.split(new RegExp(`(${escape(find)})`, "gi")).map((bit, i) => (i % 2 ? <mark key={`${key}-${i}`}>{bit}</mark> : bit));

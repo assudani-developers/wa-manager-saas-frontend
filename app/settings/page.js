@@ -34,7 +34,7 @@ import api, {
 } from "../lib/api";
 import { useToast } from "../components/ToastProvider";
 import { getSocket } from "../lib/socket";
-import { getUser } from "../lib/session";
+import { getUser, isMasterUser } from "../lib/session";
 import brand from "../lib/brand";
 import LinkedNumbers from "./LinkedNumbers";
 
@@ -120,6 +120,10 @@ export default function SettingsPage() {
   // WhatsApp Web shows only where the administrator has turned it on
   const [webAllowed, setWebAllowed] = useState(false);
   useEffect(() => {
+    if (isMasterUser()) {
+      setWebAllowed(true); // always there for the administrator, who can turn it on right on that screen
+      return;
+    }
     const check = () =>
       getLinkedNumbers()
         .then((res) => {

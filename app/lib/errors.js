@@ -44,7 +44,7 @@ export const requestReason = (error) => {
   if (!error.response) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "You are offline. Check your internet, then try again.";
     if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") return "The server took too long to answer. Try again.";
-    return "Could not reach the server. Check your internet, then try again.";
+    return "The connection to the server broke. Try again in a moment.";
   }
   const { status, data } = error.response;
   const said = typeof data?.error === "string" ? data.error : "";

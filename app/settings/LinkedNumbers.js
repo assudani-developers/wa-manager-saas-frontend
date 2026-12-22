@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QrCode, KeyRound, Plus } from "lucide-react";
 import {
-  getAllLinkedNumbers, getLinkedNumber, getLinkedNumbers, linkNumber, reconnectNumber, removeLinkedNumber, unlinkNumber, updateLinkedNumber,
+  getAllLinkedNumbers, getLinkedNumber, getLinkedNumbers, linkNumber, reconnectNumber, removeLinkedNumber, setWebWhatsAppAccess, unlinkNumber, updateLinkedNumber,
 } from "../lib/api";
 import { useToast } from "../components/ToastProvider";
 import { getSocket } from "../lib/socket";
-import { isMasterUser } from "../lib/session";
+import { getWorkspaceId, isMasterUser } from "../lib/session";
+import LoadError from "../components/LoadError";
 
 const STATES = {
   connected: "Connected", connecting: "Connecting", waiting: "Waiting for the phone", stopped: "Not connected", logged_out: "Not linked",
@@ -139,6 +140,7 @@ export default function LinkedNumbers({ showAll }) {
   const [others, setOthers] = useState([]);
   const [linking, setLinking] = useState(null); // {} for a new number, { number } for an old one
   const [busyId, setBusyId] = useState(null);
+  const [failed, setFailed] = useState("");
   const master = isMasterUser();
   const timer = useRef(null);
 
@@ -146,12 +148,13 @@ export default function LinkedNumbers({ showAll }) {
     try {
       const [own, all] = await Promise.all([getLinkedNumbers(), showAll ? getAllLinkedNumbers() : null]);
       setData(own.data);
+      setFailed("");
       const ids = new Set(own.data.numbers.map((n) => n.id));
       setOthers((all?.data.numbers || []).filter((n) => !ids.has(n.id)));
     } catch (err) {
-      showError(errorText(err, "Could not load linked numbers."));
+      setFailed(errorText(err, "Linked numbers did not load."));
     }
-  }, [showAll, showError]);
+  }, [showAll]);
 
   useEffect(() => {
     load();
@@ -196,6 +199,17 @@ export default function LinkedNumbers({ showAll }) {
     if (value) run(n, () => updateLinkedNumber(n.id, { daily_limit: Number(value) }), "Daily limit saved.");
   };
 
+  if (failed && !data) return <LoadError text={failed} onRetry={load} />;
+  if (data && !data.allowed) {
+    const turnOn = () => run({ id: "access" }, () => setWebWhatsAppAccess(getWorkspaceId(), true), "WhatsApp Web is on for this client.");
+    return (
+      <section className="panel">
+        <h2 className="panel-title">WhatsApp Web is off for this account</h2>
+        <p className="panel-note">{master ? "Turn it on to link this client's phone. You can turn it off again under Clients." : "Ask your administrator to turn it on."}</p>
+        {master && <button type="button" className="btn-primary" style={{ marginTop: "16px" }} disabled={busyId === "access"} onClick={turnOn}>Turn on for this client</button>}
+      </section>
+    );
+  }
   if (!data) return <div className="loading-container"><div className="loading-spinner" /></div>;
   const manage = data.can_manage;
 

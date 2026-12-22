@@ -275,7 +275,7 @@ export default function ChatWindow({
           </div>
         )}
 
-        {master && !contact.client_owner_name && (
+        {master && !contact.user_id && (
           <label className="ch-assign">
             This person does not belong to a client yet.
             <select value="" onChange={(e) => onAssign(contact, e.target.value)}>

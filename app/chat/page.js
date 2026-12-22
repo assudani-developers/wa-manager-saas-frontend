@@ -379,7 +379,7 @@ export default function ChatPage() {
             last_message_status: last.status,
             last_meta_message_id: last.meta_message_id,
             last_message_time: last.timestamp,
-            ...(inbound.length ? { last_inbound_time: inbound.at(-1).timestamp } : {}),
+            ...(inbound.length ? { last_inbound_time: inbound.at(-1).timestamp, window_from: inbound.filter((m) => !String(m.sender_phone_number_id || "").startsWith("web:")).at(-1)?.timestamp || next[i].window_from } : {}),
             unread_count: reading ? 0 : Number(next[i].unread_count || 0) + inbound.length,
           };
         });

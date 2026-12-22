@@ -8,13 +8,13 @@ import CampaignPicker from "./CampaignPicker";
 import PopMenu from "./PopMenu";
 import useLongPress from "../useLongPress";
 import { alertsOn, setAlerts } from "../../lib/alerts";
-import { displayName, drafts, initials, listTime, previewText, toneOf } from "../lib";
+import { displayName, drafts, initials, listTime, previewText, toneOf, windowLeft } from "../lib";
 
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
   { key: "replied", label: "Replied" },
-  { key: "open", label: "Can reply now" },
+  { key: "open", label: "Window open" },
 ];
 
 export function Ticks({ status, size = 16 }) {
@@ -33,7 +33,7 @@ export function Avatar({ contact, size = 48 }) {
   );
 }
 
-const ChatRow = memo(function ChatRow({ chat, open, draft, master, onOpen, onPoint, onMenu }) {
+const ChatRow = memo(function ChatRow({ chat, open, draft, left, master, onOpen, onPoint, onMenu }) {
   const pointing = useRef(null);
   const unread = Number(chat.unread_count || 0);
   const press = useLongPress((x, y) => onMenu(chat, x, y));
@@ -66,7 +66,14 @@ const ChatRow = memo(function ChatRow({ chat, open, draft, master, onOpen, onPoi
             {chat.pinned && <Pin size={14} className="ch-pin" aria-label="Pinned" />}
             {unread > 0 && <b className="ch-count" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</b>}
           </span>
-          {master && <span className={`ch-owner ${chat.client_owner_name ? "" : "none"}`}>{chat.client_owner_name || "No client yet"}</span>}
+          {(master || left) && (
+            <span className="ch-tags">
+              {left && <span className="ch-window-left" title="You can write freely until this time runs out"><Clock size={12} /> {left}</span>}
+              {master && (
+                <span className={`ch-owner ${chat.user_id ? "" : "none"}`}>{chat.client_owner_name || (chat.user_id ? "My account" : "No client yet")}</span>
+              )}
+            </span>
+          )}
         </span>
       </button>
       <button
@@ -88,7 +95,7 @@ const emptyText = (view, query, campaign) => {
   if (query) return ["Nothing found", "Try a name, a number or a word from the message."];
   if (campaign && view.filter === "replied") return ["No replies yet", "The moment someone replies to this campaign, the chat appears here."];
   if (view.filter === "unread") return ["You are all caught up", "Every message has been read."];
-  if (view.filter === "open") return ["No open chats right now", "You can write freely for 24 hours after a person's last message. After that, send a template."];
+  if (view.filter === "open") return ["No open windows right now", "You can write freely for 24 hours after a person's last message. After that, send a template."];
   if (view.filter === "replied") return ["No one has replied yet", "Chats appear here once people write back."];
   return ["No chats yet", "Send a campaign or message a new number to start."];
 };
@@ -107,6 +114,13 @@ export default function ChatList({
   const campaign = view?.campaign ? campaigns.find((c) => c.id === view.campaign) || { id: view.campaign, name: "This campaign" } : null;
 
   useEffect(() => setAlertState(alertsOn()), []);
+
+  // Keeps the time left on every row up to date
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   // The next page loads shortly before you reach the end
   useEffect(() => {
@@ -239,6 +253,7 @@ export default function ChatList({
                 chat={chat}
                 open={openId === chat.id}
                 draft={openId === chat.id ? "" : drafts.get(String(chat.id))?.trim() || ""}
+                left={windowLeft(chat.window_from)}
                 master={master}
                 onOpen={onOpen}
                 onPoint={onPoint}

@@ -68,6 +68,13 @@ export const timeLeft = (expiresAt) => {
   return hours >= 1 ? `${hours} h ${Math.floor((ms % 3600000) / 60000)} min` : `${Math.max(1, Math.floor(ms / 60000))} min`;
 };
 
+/** "22 h left" while this person can be written to freely, otherwise "". */
+export const windowLeft = (from) => {
+  const ms = from ? new Date(from).getTime() + DAY_MS - Date.now() : 0;
+  if (!(ms > 0)) return "";
+  return ms >= 3600000 ? `${Math.floor(ms / 3600000)} h left` : `${Math.max(1, Math.floor(ms / 60000))} min left`;
+};
+
 const isImageLink = (url) =>
   /^https?:\/\/\S+$/.test(url) &&
   (/\.(jpg|jpeg|png|webp|gif|svg|bmp|heic)(\?.*)?$/i.test(url) ||

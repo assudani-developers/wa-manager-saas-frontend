@@ -90,6 +90,14 @@ export default function CampaignDetailPage() {
     if (id) fetchData(false);
   }, [id, fetchData]);
 
+  // "Try failed again" appears by itself when the 24 hours are over
+  const nextTry = Number(campaign?.waiting_count) > 0 && campaign.waiting_until ? new Date(campaign.waiting_until).getTime() : 0;
+  useEffect(() => {
+    if (!nextTry) return;
+    const timer = setTimeout(() => fetchData(true), Math.max(nextTry - Date.now() + 2000, 15000));
+    return () => clearTimeout(timer);
+  }, [nextTry, fetchData]);
+
   // Only the message preview needs the templates, so the numbers do not wait for Meta
   useEffect(() => {
     let current = true;
@@ -720,7 +728,7 @@ export default function CampaignDetailPage() {
             )}
 
             {/* Show Resume button whenever there are unsent/retryable contacts AND campaign is NOT actively running */}
-            {!campaign?.is_running && campaign?.status !== "in_progress" && Number(campaign?.unsent_count) > 0 && (
+            {!campaign?.is_running && campaign?.status !== "in_progress" && Number(campaign?.unsent_count) > 0 && Number(campaign?.never_attempted_count) > 0 && (
               <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 <input
                   type="number"

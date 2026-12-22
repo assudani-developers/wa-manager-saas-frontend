@@ -188,6 +188,17 @@ export default function CampaignsPage() {
     };
   }, [selectedClientId, throttledSync]);
 
+  // The "Try failed again" button appears by itself when the 24 hours are over
+  const nextTry = campaigns.reduce((first, c) => {
+    const at = Number(c.waiting_count) > 0 && c.waiting_until ? new Date(c.waiting_until).getTime() : 0;
+    return at && (!first || at < first) ? at : first;
+  }, 0);
+  useEffect(() => {
+    if (!nextTry) return;
+    const timer = setTimeout(() => fetchCampaigns(true), Math.max(nextTry - Date.now() + 2000, 15000));
+    return () => clearTimeout(timer);
+  }, [nextTry, selectedClientId]);
+
   const handleDelete = async (id) => {
     if (!confirm("Delete this campaign and its report? Chats with these customers stay.")) return;
     try {
@@ -434,7 +445,7 @@ export default function CampaignsPage() {
 
                 <div className="ui-card-subtitle" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <Megaphone size={16} />
-                  <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{campaign.template_name}</span>
+                  <span style={{ fontWeight: 500, color: "var(--text-primary)" }}>{campaign.message_text != null ? "WhatsApp Web message" : campaign.template_name}</span>
                   <span style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
                     {campaign.created_at ? format(new Date(campaign.created_at), "d MMM yyyy") : ""}
                   </span>
@@ -570,7 +581,7 @@ export default function CampaignsPage() {
                           <span>
                             {actionLoadingId === campaign.id
                               ? "Resuming..."
-                              : `${campaign.status === "scheduled" ? "Send now" : "Resume"} (${Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages)))})`}
+                              : `${campaign.status === "scheduled" ? "Send now" : Number(campaign.never_attempted_count) === 0 ? "Try failed again" : "Resume"} (${Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages)))})`}
                           </span>
                         </button>
                       </div>

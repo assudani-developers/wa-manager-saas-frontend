@@ -1,3 +1,5 @@
+import { format } from "date-fns";
+
 const n = (value) => Number(value || 0).toLocaleString("en-IN");
 const people = (value) => `${n(value)} ${Number(value) === 1 ? "person" : "people"}`;
 
@@ -40,7 +42,7 @@ export default function CampaignTotals({ campaign }) {
       </dl>
       <ul>
         {delivered > 0 && <li><b>{n(read)}</b> of the {n(delivered)} delivered {read === 1 ? "has" : "have"} been read</li>}
-        {waiting > 0 && <li><b>{n(waiting)}</b> failed on WhatsApp&apos;s marketing limit, try again after 24 hours</li>}
+        {waiting > 0 && <li><b>{n(waiting)}</b> failed on WhatsApp&apos;s marketing limit. {campaign.waiting_until ? `You can try again from ${format(new Date(campaign.waiting_until), "d MMM, h:mm a")}.` : "You can try again after 24 hours."}</li>}
         {again > 0 && <li><b>{n(again)}</b> failed and can be tried again now</li>}
         {final > 0 && <li><b>{n(final)}</b> failed and will not be tried again</li>}
       </ul>

@@ -76,7 +76,9 @@
 .ch-row.unread time { color: var(--green); font-weight: 600; }
 .ch-count { flex-shrink: 0; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--green); color: #fff; font-size: 12.5px; font-weight: 700; line-height: 22px; text-align: center; }
 .ch-pin { flex-shrink: 0; color: var(--ink-3); }
-.ch-owner { display: inline-block; margin-top: 4px; padding: 0 8px; border-radius: 6px; background: var(--royal-soft); color: var(--royal); font-size: 12.5px; font-weight: 600; line-height: 20px; }
+.ch-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ch-window-left { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 6px; background: var(--green-soft); color: var(--green); font-size: 12.5px; font-weight: 600; line-height: 20px; }
+.ch-owner { padding: 0 8px; border-radius: 6px; background: var(--royal-soft); color: var(--royal); font-size: 12.5px; font-weight: 600; line-height: 20px; }
 .ch-owner.none { background: var(--gold-soft); color: var(--gold); }
 .ch-row-more { position: absolute; right: 10px; bottom: 10px; display: none; padding: 2px; border: 0; border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-sm); cursor: pointer; }
 @media (hover: hover) { .ch-row:hover .ch-row-more { display: flex; } }

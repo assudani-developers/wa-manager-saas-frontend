@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FileText, FolderOpen, Search, Upload } from "lucide-react";
-import { normalizeMediaUrl, sendTemplate, uploadMedia } from "../../lib/api";
+import { newRequestKey, normalizeMediaUrl, sendTemplate, uploadMedia } from "../../lib/api";
 import { useToast } from "../../components/ToastProvider";
 import MediaPickerModal from "../../components/MediaPickerModal";
 
@@ -19,6 +19,7 @@ export default function TemplateModal({ contact, templates, onClose, onSent }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [gallery, setGallery] = useState(false);
+  const attempt = useRef(null);
 
   const part = (type, t = chosen) => t?.components?.find((c) => c.type === type);
   const header = part("HEADER");
@@ -66,10 +67,14 @@ export default function TemplateModal({ contact, templates, onClose, onSent }) {
     }
     if (count) components.push({ type: "body", parameters: Array.from({ length: count }, (_, i) => ({ type: "text", text: values[i + 1].trim() })) });
 
+    // Pressing Send again after a lost connection repeats this same message instead of sending a second one
+    const details = JSON.stringify([chosen.name, chosen.language, components]);
+    if (attempt.current?.details !== details) attempt.current = { details, ref: newRequestKey() };
+
     setBusy("send");
     setError("");
     try {
-      const { data } = await sendTemplate(contact.id, chosen.name, chosen.language, components, chosen.usable_on?.[0]?.channel_id || null);
+      const { data } = await sendTemplate(contact.id, chosen.name, chosen.language, components, chosen.usable_on?.[0]?.channel_id || null, attempt.current.ref);
       showSuccess("Template sent.");
       onSent(data);
     } catch (err) {

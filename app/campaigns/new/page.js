@@ -8,6 +8,8 @@ import api, { normalizeMediaUrl, newRequestKey } from "../../lib/api";
 import { useToast } from "../../components/ToastProvider";
 import MediaPickerModal from "../../components/MediaPickerModal";
 import { getSocket } from "../../lib/socket";
+import { RichText } from "../../chat/components/Bubble";
+import { templateToText, unknownBlanks } from "../../lib/templateText";
 
 export default function NewCampaignPage() {
   const router = useRouter();
@@ -39,6 +41,8 @@ export default function NewCampaignPage() {
   // Scheduling states
   const [linkedNumbers, setLinkedNumbers] = useState([]);
   const [messageText, setMessageText] = useState("");
+  const [webAllowed, setWebAllowed] = useState(false);
+  const [sourceTemplate, setSourceTemplate] = useState(""); // template whose words were copied into the message
   const [isScheduled, setIsScheduled] = useState(false);
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("");
@@ -63,6 +67,7 @@ export default function NewCampaignPage() {
         const chList = channelsRes.data?.channels || [];
         setSenderChannels(chList);
         setLinkedNumbers(channelsRes.data?.web_channels || []);
+        setWebAllowed(channelsRes.data?.web_allowed === true);
         const def = chList.find((c) => c.is_default) || chList[0];
         if (def) {
           setSelectedChannelId(def.id);
@@ -151,6 +156,19 @@ export default function NewCampaignPage() {
     ? bodyComponent.text.replace(/\{\{1\}\}/g, "[Customer Name]").replace(/\{\{2\}\}/g, "[City]").replace(/\{\{\d+\}\}/g, "...")
     : "";
 
+  // A linked number sends the template's words as a normal message
+  const copied = linked ? templates.find((t) => `${t.name}|${t.language}` === sourceTemplate) : null;
+  const copiedFormat = copied?.components?.find((c) => c.type === "HEADER")?.format;
+  const copiedNeeds = ["IMAGE", "VIDEO", "DOCUMENT"].includes(copiedFormat) ? copiedFormat.toLowerCase() : null;
+  const useTemplateWords = (key) => {
+    const picked = templates.find((t) => `${t.name}|${t.language}` === key);
+    const before = templates.find((t) => `${t.name}|${t.language}` === sourceTemplate);
+    const written = messageText.trim() && messageText !== (before ? templateToText(before) : "");
+    if (written && !window.confirm("Replace the message you wrote?")) return;
+    setSourceTemplate(key);
+    setMessageText(picked ? templateToText(picked) : "");
+  };
+
   const handleTemplateSelect = (e) => {
     const selected = templates.find(t => t.name === e.target.value);
     if (selected) {
@@ -175,6 +193,18 @@ export default function NewCampaignPage() {
     if (!name.trim() || !(linked ? messageText : templateName).trim() || selectedListIds.length === 0) {
       showError(`Give the campaign a name, ${linked ? "write the message" : "choose a template"} and pick at least one contact list.`);
       setError("Please fill all fields and select at least one contact list");
+      return;
+    }
+
+    const blanks = linked ? unknownBlanks(messageText) : [];
+    const linkedProblem = blanks.length
+      ? `${blanks.join(", ")} cannot be filled in. Use {{name}} or {{city}}, or write the words yourself.`
+      : copiedNeeds && !mediaFile && !selectedGalleryMedia
+        ? `This template goes out with ${copiedNeeds === "image" ? "a photo" : `a ${copiedNeeds}`}. Attach it below the message.`
+        : "";
+    if (linkedProblem) {
+      showError(linkedProblem);
+      setError(linkedProblem);
       return;
     }
 
@@ -292,7 +322,7 @@ export default function NewCampaignPage() {
             )}
 
             {/* Active Channel Indicator (Master Admin Only - Hidden from regular clients) */}
-            {isMasterAdmin && activeChannel && (
+            {isMasterAdmin && activeChannel && !linked && (
               <div
                 style={{
                   display: "flex",
@@ -393,6 +423,12 @@ export default function NewCampaignPage() {
                   Using the company WhatsApp number
                 </div>
               )}
+              {webAllowed && linkedNumbers.length === 0 && (
+                <Link href="/whatsapp-web" className="web-offer">
+                  <strong>Send from your own WhatsApp instead</strong>
+                  <span>Link a phone by WhatsApp Web first. The same templates work there too.</span>
+                </Link>
+              )}
               {linkedNumbers.length > 0 && (
                 <div className="sender-picks" role="radiogroup" aria-label="Other numbers">
                   {senderChannels.length === 0 && (
@@ -413,6 +449,11 @@ export default function NewCampaignPage() {
 
             {linked && (
               <div className="form-group">
+                <label className="form-label" htmlFor="own-template">Start from a template</label>
+                <select id="own-template" className="form-select" value={sourceTemplate} onChange={(e) => useTemplateWords(e.target.value)} style={{ marginBottom: "18px" }}>
+                  <option value="">{loadingTemplates ? "Loading templates..." : "None, I will write it myself"}</option>
+                  {templates.map((t) => <option key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{t.name} ({t.language})</option>)}
+                </select>
                 <label className="form-label" htmlFor="own-message">Message</label>
                 <textarea
                   id="own-message"
@@ -426,6 +467,8 @@ export default function NewCampaignPage() {
                 />
                 <p style={{ margin: "8px 0 14px", fontSize: "13.5px", color: "var(--ink-3)" }}>
                   <code>{"{{name}}"}</code> and <code>{"{{city}}"}</code> are filled in for each person.
+                  {copied?.components?.some((c) => c.type === "BUTTONS") && " WhatsApp Web cannot send buttons, so their links are written in the message."}
+                  {copiedNeeds && ` This template needs ${copiedNeeds === "image" ? "a photo" : `a ${copiedNeeds}`}, attach it here.`}
                 </p>
                 <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                   {mediaFile || selectedGalleryMedia ? (
@@ -834,7 +877,7 @@ export default function NewCampaignPage() {
                     ? <video src={previewMediaUrl} controls style={{ width: "100%", borderRadius: "6px", marginBottom: "8px" }} />
                     : <img src={previewMediaUrl} alt="" style={{ width: "100%", maxHeight: "300px", objectFit: "contain", borderRadius: "6px", marginBottom: "8px" }} />)}
                   {messageText.trim()
-                    ? messageText.replace(/\{\{\s*(name|1)\s*\}\}/gi, "Asha").replace(/\{\{\s*(city|2)\s*\}\}/gi, "Indore")
+                    ? <RichText text={messageText.replace(/\{\{\s*(name|1)\s*\}\}/gi, "Asha").replace(/\{\{\s*(city|2)\s*\}\}/gi, "Indore")} />
                     : <span style={{ color: "var(--ink-3)" }}>Your message shows here as you type.</span>}
                 </div>
               ) : selectedTemplate ? (

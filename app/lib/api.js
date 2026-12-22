@@ -60,11 +60,12 @@ export const load = async (url, params) => {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// A short break in the internet should not show an error. Only reading is repeated, never sending.
+// A short break in the internet should not show an error. Reading is repeated, and so is a send that carries
+// a reference the server knows (`safeToRepeat`), because the server acts on that only once.
 api.interceptors.response.use(undefined, async (error) => {
   const { config } = error;
   const broken = !error.response ? error.code === "ERR_NETWORK" : [502, 503, 504].includes(error.response.status);
-  if (!broken || !config || config.method !== "get" || config.repeated || navigator.onLine === false) return Promise.reject(error);
+  if (!broken || !config || (config.method !== "get" && !(config.safeToRepeat && !error.response)) || config.repeated || navigator.onLine === false) return Promise.reject(error);
   config.repeated = true;
   await wait(1000);
   return api.request(config);
@@ -186,7 +187,7 @@ export const markMessagesAsRead = (contactId) =>
   api.put(`/api/messages/${contactId}/read`);
 
 export const sendMessage = (contactId, message, { replyTo, clientRef, channelId } = {}) =>
-  api.post(`/api/messages/${contactId}`, { message, reply_to: replyTo, client_ref: clientRef, channel_id: channelId || undefined });
+  api.post(`/api/messages/${contactId}`, { message, reply_to: replyTo, client_ref: clientRef, channel_id: channelId || undefined }, { safeToRepeat: !!clientRef });
 
 export const deleteMessage = (messageId) =>
   api.delete(`/api/messages/${messageId}`);
@@ -199,17 +200,19 @@ export const sendMedia = (contactId, file, { caption, replyTo, clientRef, channe
   if (clientRef) formData.append("client_ref", clientRef);
   if (channelId) formData.append("channel_id", channelId);
   return api.post(`/api/messages/${contactId}/media`, formData, {
+    safeToRepeat: !!clientRef,
     headers: { "Content-Type": "multipart/form-data" },
   });
 };
 
-export const sendTemplate = (contactId, templateName, languageCode = "en_US", components = [], channelId = null) =>
+export const sendTemplate = (contactId, templateName, languageCode = "en_US", components = [], channelId = null, clientRef = null) =>
   api.post(`/api/messages/${contactId}/template`, {
     template_name: templateName,
     language_code: languageCode,
     components,
     channel_id: channelId || undefined,
-  });
+    client_ref: clientRef || undefined,
+  }, { safeToRepeat: !!clientRef });
 
 export const getCampaign = (id) => api.get(`/api/campaigns/${id}`);
 
