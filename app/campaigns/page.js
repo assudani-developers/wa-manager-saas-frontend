@@ -8,6 +8,7 @@ import { getSocket } from "../lib/socket";
 import { format } from "date-fns";
 import { useToast } from "../components/ToastProvider";
 import LoadError from "../components/LoadError";
+import CampaignTotals from "../components/CampaignTotals";
 import RepliesLink from "../components/RepliesLink";
 import { isMessageForWorkspace } from "../lib/session";
 
@@ -135,15 +136,7 @@ export default function CampaignsPage() {
 
     const handleCampaignProgress = (data) => {
       if (data?.campaignId) {
-        setCampaigns((prev) =>
-          prev.map((c) => {
-            if (String(c.id) === String(data.campaignId)) {
-              // Failures come from the next refresh: this person may have failed before and is counted once
-              return { ...c, total_reached: (Number(c.total_reached) || 0) + (data.success ? 1 : 0) };
-            }
-            return c;
-          })
-        );
+        // The numbers come from the refresh below, all together, so they always add up
         setLiveEvent(`Campaign active: ${data.phone || "recipient"}`);
         setTimeout(() => setLiveEvent(null), 3000);
       }
@@ -412,6 +405,7 @@ export default function CampaignsPage() {
                         Paused
                       </span>
                     )}
+                    {campaign.status === "completed" && !campaign.is_running && <span className="done-badge">Finished</span>}
                     {campaign.status === "scheduled" && (
                       <span
                         style={{
@@ -466,34 +460,7 @@ export default function CampaignsPage() {
                   </div>
                 )}
 
-                <div className="campaign-stats" style={{ flex: 1 }}>
-                  <div className="campaign-stat">
-                    <div className="campaign-stat-value">{campaign.total_reached ?? campaign.total_sent ?? 0}</div>
-                    <div className="campaign-stat-label">Sent</div>
-                  </div>
-                  <div className="campaign-stat">
-                    <div className="campaign-stat-value">{Number(campaign.total_delivered || 0) + Number(campaign.total_read || 0)}</div>
-                    <div className="campaign-stat-label delivered">Delivered</div>
-                  </div>
-                  <div className="campaign-stat">
-                    <div className="campaign-stat-value">{campaign.total_read || 0}</div>
-                    <div className="campaign-stat-label read">Read</div>
-                  </div>
-                  <div className="campaign-stat">
-                    <div className="campaign-stat-value">{campaign.total_failed || 0}</div>
-                    <div className="campaign-stat-label failed">Failed</div>
-                  </div>
-                </div>
-
-                {campaign.status !== "scheduled" && Number(campaign.total_messages) > 0 && (
-                  <p style={{ margin: "12px 0", fontSize: "13.5px", color: "var(--ink-2)", lineHeight: 1.5 }}>
-                    <b>{campaign.total_messages}</b> of {campaign.total_recipients} people tried.{" "}
-                    {Number(campaign.repeated_people) > 0
-                      ? <><b>{campaign.repeated_people}</b> tried again after failing.</>
-                      : "Nobody needed a second try."}
-                    {Number(campaign.waiting_count) > 0 && <> <b>{campaign.waiting_count}</b> must wait 24 hours.</>}
-                  </p>
-                )}
+                <CampaignTotals campaign={campaign} />
 
                 {campaign.status !== "scheduled" && <RepliesLink campaign={campaign} />}
 

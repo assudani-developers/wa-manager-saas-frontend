@@ -294,7 +294,7 @@ export default function CampaignDetailPage() {
   const repliedCount = Number(campaign?.reply_count || 0);
 
   const engagementRate = deliveredCount > 0 ? ((readCount / deliveredCount) * 100).toFixed(1) : "0.0";
-  const deliveryRate = sentCount > 0 ? ((deliveredCount / sentCount) * 100).toFixed(1) : "0.0";
+  const deliveryRate = totalContacts > 0 ? ((deliveredCount / totalContacts) * 100).toFixed(1) : "0.0";
 
   const getStatusBadge = (status, errorMessage) => {
     const derivedStatus = getDerivedStatus(status, errorMessage);
@@ -935,7 +935,7 @@ export default function CampaignDetailPage() {
                 <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                   <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>Delivery rate</div>
                   <div style={{ fontSize: "28px", fontWeight: 700, color: "var(--ink)" }}>{deliveryRate}%</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Of sent messages</div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "12.5px", marginTop: "4px" }}>Of people messaged</div>
                 </div>
                 <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "var(--shadow-sm)" }}>
                   <div style={{ color: "var(--text-secondary)", fontSize: "14.5px", fontWeight: "500", marginBottom: "8px" }}>People tried</div>
@@ -954,11 +954,11 @@ export default function CampaignDetailPage() {
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {[
                     { label: "People tried", count: totalContacts, color: "var(--ink-3)" },
-                    { label: "Sent", count: sentCount, color: "var(--plum)" },
                     { label: "Delivered", count: deliveredCount, color: "var(--green)" },
                     { label: "Read", count: readCount, color: "var(--royal)" },
                     { label: "Replied", count: repliedCount, color: "var(--gold-bright)" },
-                    { label: "Still not received", count: failedCount, color: "var(--red)" },
+                    { label: "On the way", count: sentCount - deliveredCount, color: "var(--plum)" },
+                    { label: "Failed", count: failedCount, color: "var(--red)" },
                   ].map((stat) => (
                     <div key={stat.label}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", fontWeight: "500", marginBottom: "6px" }}>
@@ -999,7 +999,7 @@ export default function CampaignDetailPage() {
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
                     {senderBreakdown.map((sb, idx) => {
-                      const rate = sb.total > 0 ? Math.round((sb.successful / sb.total) * 100) : 0;
+                      const rate = sb.total > 0 ? Math.round((sb.delivered / sb.total) * 100) : 0;
                       return (
                         <div
                           key={idx}
@@ -1025,7 +1025,7 @@ export default function CampaignDetailPage() {
                                 color: rate >= 80 ? "var(--green)" : "var(--gold)",
                               }}
                             >
-                              {rate}% Success
+                              {rate}% delivered
                             </span>
                           </div>
 

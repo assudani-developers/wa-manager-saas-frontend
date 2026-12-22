@@ -669,44 +669,26 @@ a.ui-card:hover {
   font-weight: 600;
 }
 
-.campaign-stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  align-content: start;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-color);
-}
-
-.campaign-stat {
-  padding: 4px 0;
-}
-
-.campaign-stat-value {
-  font-size: 23px;
-  line-height: 1.2;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.campaign-stat-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-  font-weight: 500;
-}
-
-.campaign-stat-label.delivered {
-  color: var(--status-delivered);
-}
-
-.campaign-stat-label.read {
-  color: var(--status-read);
-}
-
-.campaign-stat-label.failed {
-  color: var(--status-failed);
-}
+/* Campaign card: three groups that add up to everyone messaged */
+.totals { flex: 1; }
+.totals-head { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--ink-2); }
+.totals-head b { color: var(--ink); font-weight: 600; }
+.totals-bar { display: flex; gap: 3px; height: 8px; margin: 10px 0 14px; }
+.totals-bar i { flex: 0 1 0; min-width: 4px; border-radius: 3px; }
+.totals-bar .delivered { background: var(--green); }
+.totals-bar .way { background: var(--gold-bright); }
+.totals-bar .failed { background: var(--red); }
+.totals dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.totals dl > div { display: flex; flex-direction: column-reverse; }
+.totals dd { margin: 0; font-size: 23px; line-height: 1.2; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.totals dt { font-size: 13.5px; font-weight: 500; }
+.totals dl .delivered dt { color: var(--green); }
+.totals dl .way dt { color: var(--gold); }
+.totals dl .failed dt { color: var(--red); }
+.totals ul { margin: 14px 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.totals li { padding: 2px 0; }
+.totals li b { color: var(--ink); font-weight: 600; }
+.done-badge { padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunken); color: var(--ink-2); font-size: 12px; font-weight: 700; white-space: nowrap; }
 
 /* Upload Zone */
 .upload-zone {

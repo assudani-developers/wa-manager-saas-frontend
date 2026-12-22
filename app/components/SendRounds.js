@@ -20,7 +20,7 @@ export default function SendRounds({ campaign }) {
       )}
       <table className="rounds">
         <thead>
-          <tr><th>Try</th><th>People</th><th>Got it</th><th>Failed</th></tr>
+          <tr><th>Try</th><th>People</th><th>Delivered</th><th>On the way</th><th>Failed</th></tr>
         </thead>
         <tbody>
           {rounds.map((r) => (
@@ -30,13 +30,14 @@ export default function SendRounds({ campaign }) {
                 <small>{r.round === 1 ? format(new Date(r.started_at), "d MMM, h:mm a") : "Only people who had failed"}</small>
               </td>
               <td>{r.tried}</td>
-              <td className="good">{r.reached}</td>
+              <td className="good">{r.delivered}</td>
+              <td>{r.reached - r.delivered}</td>
               <td className={r.failed ? "bad" : ""}>{r.failed}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
-          <tr><td>In total</td><td>{totals.total_messages}</td><td className="good">{totals.total_reached}</td><td className={totals.total_failed ? "bad" : ""}>{totals.total_failed}</td></tr>
+          <tr><td>In total</td><td>{totals.total_messages}</td><td className="good">{totals.total_delivered + totals.total_read}</td><td>{totals.total_reached - totals.total_delivered - totals.total_read}</td><td className={totals.total_failed ? "bad" : ""}>{totals.total_failed}</td></tr>
         </tfoot>
       </table>
       <ul className="rounds-left">
