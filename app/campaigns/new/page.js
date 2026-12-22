@@ -40,6 +40,10 @@ export default function NewCampaignPage() {
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("");
 
+  // Batching & safety states
+  const [batchSize, setBatchSize] = useState("");
+  const [skipAlreadySent, setSkipAlreadySent] = useState(true);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -173,6 +177,10 @@ export default function NewCampaignPage() {
       formData.append("template_name", templateName.trim());
       formData.append("language_code", languageCode);
       formData.append("contact_list_ids", JSON.stringify(selectedListIds));
+      formData.append("skip_already_sent", String(skipAlreadySent));
+      if (batchSize && parseInt(batchSize, 10) > 0) {
+        formData.append("batch_size", String(parseInt(batchSize, 10)));
+      }
       if (selectedChannelId) {
         formData.append("sender_channel_id", selectedChannelId);
       }
@@ -644,6 +652,46 @@ export default function NewCampaignPage() {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Batch Sending & Safety Guardrails */}
+            <div style={{ marginTop: "20px", padding: "18px", borderRadius: "12px", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}>
+              <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "10px" }}>
+                Batch Sending &amp; Safety Controls
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", alignItems: "center" }}>
+                <div>
+                  <label className="form-label" style={{ fontSize: "12px", marginBottom: "6px", display: "block" }}>
+                    Batch Size (optional — blank = send all)
+                  </label>
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="1"
+                    placeholder="e.g., 25 or 50"
+                    value={batchSize}
+                    onChange={(e) => setBatchSize(e.target.value)}
+                    style={{ width: "100%", padding: "9px 12px", fontSize: "13px" }}
+                  />
+                </div>
+
+                <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", paddingTop: "16px" }}>
+                  <input
+                    type="checkbox"
+                    checked={skipAlreadySent}
+                    onChange={(e) => setSkipAlreadySent(e.target.checked)}
+                    style={{ width: "17px", height: "17px", marginTop: "2px", accentColor: "var(--accent)", cursor: "pointer" }}
+                  />
+                  <span style={{ fontSize: "12.5px", color: "var(--text-primary)", lineHeight: 1.4 }}>
+                    <strong>No Duplicates:</strong> Skip contacts who already received a message before
+                  </span>
+                </label>
+              </div>
+
+              <div style={{ marginTop: "12px", fontSize: "12px", color: "var(--text-muted)", lineHeight: 1.5 }}>
+                Auto-pause enabled: campaign automatically pauses if wallet funds run out, Meta returns a payment/account error, or 3 consecutive messages fail. Resume continues from remaining &amp; failed contacts without resending delivered ones.
+              </div>
             </div>
 
             <div style={{ display: "flex", gap: "16px", marginTop: "32px" }}>

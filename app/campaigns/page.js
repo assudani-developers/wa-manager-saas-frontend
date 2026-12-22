@@ -55,6 +55,7 @@ export default function CampaignsPage() {
   };
 
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [resumeBatchSizes, setResumeBatchSizes] = useState({});
 
   const handlePause = async (campaignId) => {
     try {
@@ -78,7 +79,12 @@ export default function CampaignsPage() {
   const handleResume = async (campaignId) => {
     try {
       setActionLoadingId(campaignId);
-      const res = await api.post(`/api/campaigns/${campaignId}/resume`);
+      const rawBatch = resumeBatchSizes[campaignId];
+      const payload = { include_failed: true };
+      if (rawBatch && parseInt(rawBatch, 10) > 0) {
+        payload.batch_size = parseInt(rawBatch, 10);
+      }
+      const res = await api.post(`/api/campaigns/${campaignId}/resume`, payload);
       showSuccess(res.data?.message || "Campaign resumed!");
       setCampaigns((prev) =>
         prev.map((c) =>
@@ -148,6 +154,13 @@ export default function CampaignsPage() {
               : c
           )
         );
+        if (data.status === "paused" && data.message) {
+          if (data.reason === "batch_complete") {
+            showSuccess(data.message);
+          } else if (data.reason && data.reason !== "manual") {
+            showError(data.message);
+          }
+        }
       }
       throttledSync();
     };
@@ -534,35 +547,60 @@ export default function CampaignsPage() {
                       </button>
                     )}
 
-                    {/* When NOT actively running and has unsent recipients: show direct Resume button */}
-                    {!campaign.is_running && campaign.status !== "in_progress" && Number(campaign.total_recipients) > Number(campaign.total_messages) && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleResume(campaign.id);
-                        }}
-                        disabled={actionLoadingId === campaign.id}
-                        title="Resume sending to remaining unsent contacts"
-                        style={{
-                          padding: "5px 12px",
-                          background: "#2563eb",
-                          color: "#ffffff",
-                          border: "none",
-                          borderRadius: "6px",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px",
-                          whiteSpace: "nowrap",
-                          boxShadow: "0 2px 6px rgba(37,99,235,0.25)",
-                        }}
-                      >
-                        <Play size={12} fill="#ffffff" />
-                        <span>{actionLoadingId === campaign.id ? "Resuming..." : `Resume (${Number(campaign.total_recipients) - Number(campaign.total_messages)})`}</span>
-                      </button>
+                    {/* When NOT actively running and has remaining unsent/retryable recipients: show batch input + Resume button */}
+                    {!campaign.is_running && campaign.status !== "in_progress" && Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages))) > 0 && (
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        <input
+                          type="number"
+                          min="1"
+                          placeholder="Batch"
+                          title="Optional batch size to send now (blank = all remaining)"
+                          value={resumeBatchSizes[campaign.id] || ""}
+                          onChange={(e) =>
+                            setResumeBatchSizes((prev) => ({ ...prev, [campaign.id]: e.target.value }))
+                          }
+                          style={{
+                            width: "64px",
+                            padding: "4px 6px",
+                            fontSize: "12px",
+                            borderRadius: "6px",
+                            border: "1px solid var(--border-color)",
+                            background: "var(--bg-primary)",
+                            color: "var(--text-primary)",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleResume(campaign.id);
+                          }}
+                          disabled={actionLoadingId === campaign.id}
+                          title="Resume sending to remaining unsent & retryable failed contacts"
+                          style={{
+                            padding: "5px 12px",
+                            background: "#2563eb",
+                            color: "#ffffff",
+                            border: "none",
+                            borderRadius: "6px",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            whiteSpace: "nowrap",
+                            boxShadow: "0 2px 6px rgba(37,99,235,0.25)",
+                          }}
+                        >
+                          <Play size={12} fill="#ffffff" />
+                          <span>
+                            {actionLoadingId === campaign.id
+                              ? "Resuming..."
+                              : `Resume (${Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages)))})`}
+                          </span>
+                        </button>
+                      </div>
                     )}
 
                     {Number(campaign.total_failed) > 0 && (

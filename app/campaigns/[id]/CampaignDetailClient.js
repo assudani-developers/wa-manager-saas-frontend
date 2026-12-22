@@ -136,6 +136,13 @@ export default function CampaignDetailPage() {
     const handleCampaignStatusChanged = (data) => {
       if (String(data?.campaignId) === String(id)) {
         setCampaign((prev) => (prev ? { ...prev, status: data.status, is_running: data.status === "in_progress" } : prev));
+        if (data.status === "paused" && data.message) {
+          if (data.reason === "batch_complete") {
+            showSuccess(data.message);
+          } else if (data.reason && data.reason !== "manual") {
+            showError(data.message);
+          }
+        }
         throttledDataFetch();
       }
     };
@@ -376,12 +383,17 @@ export default function CampaignDetailPage() {
 
   const [resuming, setResuming] = useState(false);
   const [pausing, setPausing] = useState(false);
+  const [resumeBatchSize, setResumeBatchSize] = useState("");
 
   const handleResumeCampaign = async () => {
     if (resuming) return;
     setResuming(true);
     try {
-      const res = await api.post(`/api/campaigns/${id}/resume`);
+      const payload = { include_failed: true };
+      if (resumeBatchSize && parseInt(resumeBatchSize, 10) > 0) {
+        payload.batch_size = parseInt(resumeBatchSize, 10);
+      }
+      const res = await api.post(`/api/campaigns/${id}/resume`, payload);
       if (res.data?.success) {
         showSuccess(res.data.message || "Campaign resumed successfully!");
         setCampaign((prev) => (prev ? { ...prev, status: "in_progress", is_running: true } : prev));
@@ -665,27 +677,51 @@ export default function CampaignDetailPage() {
               </button>
             )}
 
-            {/* Show Resume button whenever there are unsent contacts AND campaign is NOT actively running */}
+            {/* Show Resume button whenever there are unsent/retryable contacts AND campaign is NOT actively running */}
             {!campaign?.is_running && campaign?.status !== "in_progress" && Number(campaign?.unsent_count) > 0 && (
-              <button
-                onClick={handleResumeCampaign}
-                disabled={resuming}
-                className="btn-primary"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  background: "#2563eb",
-                  borderColor: "#2563eb",
-                  fontWeight: "600",
-                  padding: "8px 14px",
-                  fontSize: "13px",
-                  boxShadow: "0 2px 8px rgba(37,99,235,0.25)"
-                }}
-              >
-                <Play size={15} className={resuming ? "animate-spin" : ""} />
-                {resuming ? "Resuming..." : `Resume Unsent (${campaign.unsent_count})`}
-              </button>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Batch"
+                  title="Optional batch size to send now (blank = all remaining)"
+                  value={resumeBatchSize}
+                  onChange={(e) => setResumeBatchSize(e.target.value)}
+                  style={{
+                    width: "70px",
+                    padding: "7px 8px",
+                    fontSize: "13px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    background: "#fff",
+                    color: "#0f172a",
+                  }}
+                />
+                <button
+                  onClick={handleResumeCampaign}
+                  disabled={resuming}
+                  className="btn-primary"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: "#2563eb",
+                    borderColor: "#2563eb",
+                    fontWeight: "600",
+                    padding: "8px 14px",
+                    fontSize: "13px",
+                    boxShadow: "0 2px 8px rgba(37,99,235,0.25)"
+                  }}
+                  title={
+                    Number(campaign?.retryable_failed_count) > 0
+                      ? `${campaign.retryable_failed_count} retryable failed + ${campaign.never_attempted_count || 0} unsent (already sent skipped)`
+                      : "Resume remaining unsent contacts (already sent skipped)"
+                  }
+                >
+                  <Play size={15} className={resuming ? "animate-spin" : ""} />
+                  {resuming ? "Resuming..." : `Resume (${campaign.unsent_count})`}
+                </button>
+              </div>
             )}
 
             {failedCount > 0 && (
