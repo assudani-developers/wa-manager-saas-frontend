@@ -11,11 +11,13 @@ import DeleteDialog from "../components/DeleteDialog";
 import LoadError from "../components/LoadError";
 import CampaignTotals from "../components/CampaignTotals";
 import RepliesLink from "../components/RepliesLink";
+import ResumeModal from "../components/ResumeModal";
 import { isMessageForWorkspace } from "../lib/session";
 
 export default function CampaignsPage() {
   const { showSuccess, showError } = useToast();
   const [deleting, setDeleting] = useState(null); // what the delete dialog asks about
+  const [resumingTarget, setResumingTarget] = useState(null); // { campaign, remaining, defaultBatch, defaultSendNow }
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -91,14 +93,19 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleResume = async (campaignId, { sendNow = false } = {}) => {
+  const openResumeModal = (campaign) => {
+    const remaining = Number(campaign.remaining_count ?? (Number(campaign.total_recipients) - Number(campaign.total_messages)));
+    setResumingTarget({
+      campaign,
+      remaining,
+      defaultBatch: resumeBatchSizes[campaign.id] || "",
+      defaultSendNow: campaign.status === "scheduled",
+    });
+  };
+
+  const handleResume = async (campaignId, payload) => {
     try {
       setActionLoadingId(campaignId);
-      const rawBatch = resumeBatchSizes[campaignId];
-      const payload = { include_failed: true, ...(sendNow ? { send_now: true } : {}) };
-      if (rawBatch && parseInt(rawBatch, 10) > 0) {
-        payload.batch_size = parseInt(rawBatch, 10);
-      }
       const res = await api.post(`/api/campaigns/${campaignId}/resume`, payload);
       showSuccess(res.data?.message || "Campaign resumed!");
       setCampaigns((prev) =>
@@ -108,8 +115,10 @@ export default function CampaignsPage() {
             : c
         )
       );
+      fetchCampaigns(true);
     } catch (err) {
       showError(err.response?.data?.error || "Failed to resume campaign.");
+      throw err;
     } finally {
       setActionLoadingId(null);
     }
@@ -586,14 +595,10 @@ export default function CampaignsPage() {
                           type="button"
                           onClick={(e) => {
                             e.preventDefault();
-                            handleResume(campaign.id, { sendNow: campaign.status === "scheduled" });
+                            openResumeModal(campaign);
                           }}
                           disabled={actionLoadingId === campaign.id}
-                          title={
-                            campaign.status === "scheduled"
-                              ? "Start sending right now instead of waiting until 9 AM"
-                              : "Resume sending to remaining unsent & retryable failed contacts"
-                          }
+                          title="Choose WhatsApp Web or Meta API to resume sending"
                           style={{
                             padding: "5px 12px",
                             background: "var(--royal)",
@@ -648,6 +653,16 @@ export default function CampaignsPage() {
         )}
       </div>
       {deleting && <DeleteDialog {...deleting} onClose={() => setDeleting(null)} />}
+      {resumingTarget && (
+        <ResumeModal
+          campaign={resumingTarget.campaign}
+          remainingCount={resumingTarget.remaining}
+          defaultBatchSize={resumingTarget.defaultBatch}
+          defaultSendNow={resumingTarget.defaultSendNow}
+          onSubmit={(payload) => handleResume(resumingTarget.campaign.id, payload)}
+          onClose={() => setResumingTarget(null)}
+        />
+      )}
     </div>
   );
 }

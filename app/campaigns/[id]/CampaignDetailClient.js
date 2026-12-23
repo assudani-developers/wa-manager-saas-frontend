@@ -31,6 +31,7 @@ import { format } from "date-fns";
 import { useToast } from "../../components/ToastProvider";
 import RepliesLink from "../../components/RepliesLink";
 import SendRounds from "../../components/SendRounds";
+import ResumeModal from "../../components/ResumeModal";
 import { isMessageForWorkspace } from "../../lib/session";
 
 export default function CampaignDetailPage() {
@@ -434,29 +435,26 @@ export default function CampaignDetailPage() {
   const [resuming, setResuming] = useState(false);
   const [pausing, setPausing] = useState(false);
   const [resumeBatchSize, setResumeBatchSize] = useState("");
+  const [showResumeModal, setShowResumeModal] = useState(false);
 
-  const handleResumeCampaign = async () => {
+  const handleResumeCampaign = async (payload) => {
     if (resuming) return;
     setResuming(true);
     try {
-      const payload = {
-        include_failed: true,
-        ...(campaign?.status === "scheduled" ? { send_now: true } : {}),
-      };
-      if (resumeBatchSize && parseInt(resumeBatchSize, 10) > 0) {
-        payload.batch_size = parseInt(resumeBatchSize, 10);
-      }
       const res = await api.post(`/api/campaigns/${id}/resume`, payload);
       if (res.data?.success) {
         (res.data.resumed_count === 0 ? showError : showSuccess)(res.data.message);
         if (res.data.resumed_count > 0) setCampaign((prev) => (prev ? { ...prev, status: "in_progress", is_running: true } : prev));
         await fetchData(true);
       } else {
-        showError(res.data?.error || "Failed to resume campaign.");
+        const msg = res.data?.error || "Failed to resume campaign.";
+        showError(msg);
+        throw new Error(msg);
       }
     } catch (err) {
       console.error("Resume failed:", err);
-      showError(err.response?.data?.error || "Error resuming campaign.");
+      showError(err.response?.data?.error || err.message || "Error resuming campaign.");
+      throw err;
     } finally {
       setResuming(false);
     }
@@ -758,7 +756,7 @@ export default function CampaignDetailPage() {
                   }}
                 />
                 <button
-                  onClick={handleResumeCampaign}
+                  onClick={() => setShowResumeModal(true)}
                   disabled={resuming}
                   className="btn-primary"
                   style={{
@@ -1626,6 +1624,16 @@ export default function CampaignDetailPage() {
           </div>
         )}
       </div>
+      {showResumeModal && campaign && (
+        <ResumeModal
+          campaign={campaign}
+          remainingCount={Number(campaign.unsent_count) || 0}
+          defaultBatchSize={resumeBatchSize}
+          defaultSendNow={campaign.status === "scheduled"}
+          onSubmit={handleResumeCampaign}
+          onClose={() => setShowResumeModal(false)}
+        />
+      )}
     </div>
   );
 }
